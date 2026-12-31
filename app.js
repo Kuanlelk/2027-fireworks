@@ -127,6 +127,7 @@ stage.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0)return
   stage.setPointerCapture(e.pointerId)
   lastSlide=e.timeStamp
+  show.touch(e.clientX,e.clientY)
   fire(e.clientX,e.clientY)
 }
 stage.onclick=()=>{
@@ -139,7 +140,7 @@ document.addEventListener('visibilitychange',()=>{
   syncMusic()
   if(document.hidden)audio?.suspend()
   else if(act&&!muted)unlock()
-  for(const animation of copy.getAnimations()){
+  for(const animation of copy.getAnimations({subtree:true})){
     if(animation.playState==="finished")continue
     if(document.hidden)animation.pause()
     else animation.play()
