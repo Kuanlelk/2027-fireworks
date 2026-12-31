@@ -77,7 +77,7 @@ const invitation=promptText.textContent
 const blessing=copy.querySelector('.blessing')
 blessing.textContent=scenes[4].slice(2).join('\n')
 const volley=[.2,.8,.48,.1,.69,.36,.9]
-let act=0,lastSlide=0,timer,shot=0
+let act=0,previousPoint,timer,shot=0
 function scheduleFireworks(double=false){
   clearTimeout(timer)
   if(act!==4||document.hidden)return
@@ -110,7 +110,7 @@ function fire(x,y){
   syncMusic()
   unlock()
   if(finale){
-    show.launch(x,y,Math.floor(Math.random()*4))
+    show.launch(x,y,Math.random()<.08?4:Math.floor(Math.random()*4))
     return
   }
   const n=act
@@ -126,9 +126,8 @@ function fire(x,y){
 stage.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0)return
   stage.setPointerCapture(e.pointerId)
-  lastSlide=e.timeStamp
-  show.touch(e.clientX,e.clientY)
-  fire(e.clientX,e.clientY)
+  previousPoint=e
+  if(!show.touch(e.clientX,e.clientY))fire(e.clientX,e.clientY)
 }
 stage.onclick=()=>{
   if(act){
@@ -148,11 +147,14 @@ document.addEventListener('visibilitychange',()=>{
   scheduleFireworks()
 })
 stage.onpointermove=e=>{
-  if(act===4&&stage.hasPointerCapture(e.pointerId)&&e.timeStamp-lastSlide>170){
-    lastSlide=e.timeStamp
-    fire(e.clientX,e.clientY)
-  }
+  if(!e.isPrimary||(!stage.hasPointerCapture(e.pointerId)&&e.pointerType!=='mouse'))return
+  const from=previousPoint||e
+  const dx=e.clientX-from.clientX,dy=e.clientY-from.clientY
+  const steps=Math.min(6,Math.ceil(Math.hypot(dx,dy)/7))
+  for(let i=1;i<=steps;i++)show.scatter(from.clientX+dx*i/steps,from.clientY+dy*i/steps)
+  previousPoint=e
 }
+stage.onpointerleave=stage.onpointercancel=()=>{previousPoint=null}
 stage.onkeydown=e=>{
   if(!e.repeat&&['Enter',' '].includes(e.key))fire(innerWidth/2,innerHeight*.32)
 }
@@ -169,7 +171,7 @@ replay.onclick=()=>{
   clearTimeout(timer)
   audio?.close()
   audio=master=noise=null
-  lastSlide=0
+  previousPoint=null
   shot=0
   show.reset()
   act=0

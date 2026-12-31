@@ -1,4 +1,4 @@
-﻿function glow(c,x,y,r,color){
+function glow(c,x,y,r,color){
   const g=c.createRadialGradient(x,y,0,x,y,r)
   g.addColorStop(0,color)
   g.addColorStop(1,color.slice(0,7)+'00')
@@ -51,12 +51,25 @@ function lake(c,w,h,t){
     const x=w*(.19+i*.12+.095*Math.sin(t*.09+i*4))
     c.drawImage(haze,x-w*.32,h*(.734+i%3*.019),w*.64,h*.038)
   }
+  c.fillStyle='#a4d3ff'
+  for(let i=0;i<130;i++){
+    const p=i*.3871%1,phase=i*17+t*(1+p)
+    c.globalAlpha=.16*Math.sin(phase)**6
+    c.fillRect(w*(i*.618%1)+s*.012*Math.cos(phase),h*(.82+p*.18),s*(.006+p*.032),s*.002)
+  }
   c.globalAlpha=.23
   ripples(c,w*.145,h,s*.061,t*.42,'#b5dfff')
   c.globalAlpha=1
   c.globalCompositeOperation='source-over'
   c.translate(w*.83,h*.848+s*.002*Math.sin(t))
   c.scale(s/375,s/375)
+  c.fillStyle='#ffb45c'
+  for(let j=1;j<12;j++){
+    c.globalAlpha=.45-j*.035
+    c.fillRect(-12+Math.sin(t*2+j)*j*.4,j*1.65,4+2*Math.cos(j+t),.85)
+  }
+  c.globalAlpha=1
+  c.rotate(.045*Math.sin(t))
   c.fillStyle='#060e21'
   c.fill(new Path2D('M-17 -5 Q0 -1 16 -5 L11 0 H-11Z M-6 -3 Q-4 -14 5 -9 L9 -3Z'))
   c.fillRect(-10,-10,1,8)
@@ -87,9 +100,49 @@ function lake(c,w,h,t){
     }
     c.restore()
   }
-  c.restore()
 }
 
+
+const starGlow=document.createElement('canvas')
+starGlow.width=starGlow.height=48
+glow(starGlow.getContext('2d'),24,24,24,'#ffe6ae')
+
+function night(c,w,h,t){
+  const s=Math.min(w,h),unit=s/375
+  c.save()
+  for(let i=0;i<90;i++){
+    const layer=i%3,r=(1.1+layer*.85)*unit
+    const x=w*(i*.618034%1),y=h*.71*(i*.41421%1)
+    c.globalAlpha=.43+.38*Math.sin(i*13+t*(.67+layer*.61))
+    c.drawImage(starGlow,x-r,y-r,r*2,r*2)
+  }
+  const cycle=Math.floor(t/6),p=t%6/1.25
+  if(p<1){
+    const x=w*(.97-cycle*.217%.38-p*.55),y=h*(.045+cycle*.137%.19)+s*.27*p
+    const d=s*.24
+    c.globalAlpha=Math.sin(Math.PI*p)
+    c.translate(x,y)
+    c.rotate(-Math.atan(.49*s/w))
+    const tail=c.createLinearGradient(0,0,d,0)
+    tail.addColorStop(0,'#fff1ce')
+    tail.addColorStop(1,'#a3cdff00')
+    c.fillStyle=tail
+    c.fillRect(0,-unit/2,d,unit)
+    c.globalAlpha*=.14
+    c.fillRect(0,-2*unit,d,4*unit)
+    glow(c,0,0,7*unit,'#ffe3a7')
+  }
+  c.restore()
+  c.save()
+  for(let i=0;i<5;i++){
+    const r=s*(.019+.008*(i%3))
+    const x=w*(i%2?.985:.014)+r*Math.sin(i+t*.36)
+    const y=h*(.56+i*.1)+r*Math.cos(i+t*.47)
+    c.globalAlpha=.11+.05*Math.sin(i+t)
+    c.drawImage(starGlow,x-r,y-r,2*r,2*r)
+  }
+  c.restore()
+}
 
 function landscape(c,w,h){
   let seed=2027
@@ -115,20 +168,9 @@ function landscape(c,w,h){
     }
   }
   c.globalAlpha=1
-  for(const [u,v,l] of [[.18,.31,.16],[.74,.19,.09],[.86,.52,.055]]){
-    const x=w*u,y=h*v,d=l*Math.min(w,h)
-    const tail=c.createLinearGradient(x,y,x+d,y-d*.48)
-    tail.addColorStop(0,'#ffe6b9')
-    tail.addColorStop(1,'#ffe6b900')
-    c.strokeStyle=tail
-    c.beginPath()
-    c.moveTo(x,y)
-    c.lineTo(x+d,y-d*.48)
-    c.stroke()
-    glow(c,x,y,6,'#ffd69477')
-  }
   c.globalCompositeOperation='source-over'
   moon(c,w,h)
+  const rim=new Path2D()
   let peak=horizon,ridgeX
   for(let i=0;i<4;i++){
     c.fillStyle=['#393e5a','#202c48','#0e1b35','#060f22'][i]
@@ -142,6 +184,10 @@ function landscape(c,w,h){
         .009*Math.sin(44*u+i*3)+.004*Math.cos(97*u+i)
       const y=horizon-h*height+noise
       if(i===3&&u>.84&&u<.96&&y<peak){peak=y;ridgeX=x}
+      if(i===0||i===2){
+        if(x===0)rim.moveTo(x,y)
+        else rim.lineTo(x,y)
+      }
       c.lineTo(x,y)
     }
     c.lineTo(w,horizon)
@@ -160,6 +206,8 @@ function landscape(c,w,h){
     c.lineTo(ridgeX+33*unit,horizon)
     c.fill()
     pavilion(c,ridgeX,peak+4*unit,unit)
+    rim.addPath(new Path2D('M-15 -15 Q-9 -11 -1 -20 L0 -24 L1 -20 Q9 -11 15 -15'),
+      new DOMMatrix([unit,0,0,unit,ridgeX,peak+4*unit]))
   }
   c.globalCompositeOperation='lighter'
   for(let i=0;i<w*3;i++){
@@ -180,6 +228,7 @@ function landscape(c,w,h){
     }
   }
   c.globalCompositeOperation='source-over'
+  return rim
 }
 
 const palettes=[
@@ -294,7 +343,7 @@ function festival(c,w,h,t,finalTime,lamps,dt){
   c.restore()
 }
 
-function illumination(c,w,h,x,y,color,power,t){
+function illumination(c,w,h,x,y,color,power,t,rim){
   const s=Math.min(w,h)
   c.save()
   c.globalAlpha=power
@@ -308,6 +357,11 @@ function illumination(c,w,h,x,y,color,power,t){
   c.fillStyle=halo
   c.fillRect(x-radius,y-radius,2*radius,2*radius)
   glow(c,x,y,s*.042,'#fff0c3')
+  c.strokeStyle=color
+  c.lineWidth=s/450
+  c.globalAlpha=power*.19
+  if(rim)c.stroke(rim)
+  c.globalAlpha=power
   c.translate(x,h*.807)
   c.scale(1,.32)
   glow(c,0,0,s*.34,color+'52')
@@ -322,24 +376,29 @@ function bouquet(s,type,palette,emit){
   if(type!==3)for(let i=0;i<34;i++){
     emit(i*2.4,s*(.035+Math.random()*.24),palette[2],.72+Math.random()*.52,false,false)
   }
-  const count=[114,150,96,72][type]
+  const count=[126,136,112,72,88][type]
   for(let i=0;i<count;i++){
     const r=Math.random(),a=i*2*Math.PI/count
     let speed=.54*Math.sqrt(1-r*r),angle=a,life=1.4+r*.8
     let color=palette[i%3]
     if(type===0){
-      speed=.35+.19*r
+      speed=.31+.21*r
+      angle+=.02*Math.sin(i*13)
       life=2.7+r*.85
     }else if(type===2){
-      speed=i%2?.48:.29
-      color=palette[i%2]
-      if(i%4===0) speed=.6
+      speed=(i%2?.55:.285)+r*.016
+      color=i%2?palette[0]:palette[2]
+    }else if(type===4){
+      const dx=16*Math.sin(a)**3,dy=-13*Math.cos(a)+5*Math.cos(2*a)+2*Math.cos(3*a)+Math.cos(4*a)
+      angle=Math.atan2(dy,dx)
+      speed=.029*Math.hypot(dx,dy)
+      color=i%2?'#ff798e':'#ffd5ae'
     }else if(type===3){
       angle=(i%9)*Math.PI*2/9+r*.045
       speed=.19+.4*Math.random()
       life=.5+r*.38
     }
-    emit(angle,speed*s,color,life,type===3&&i%3===0,type===0)
+    emit(angle,speed*s,color,life,type===3&&i%8===0,type===0)
   }
 }
 
@@ -348,23 +407,24 @@ function streak(c,x,y,vx,vy,color,age,life,s,willow,phase){
   const drag=willow?1.02:1.46,terminal=s*(willow?.245:.116)
   const distance=t=>-Math.expm1(-drag*t)/drag
   const d=distance(age),px=x+vx*d,py=y+(vy-terminal)*d+terminal*age
-  const fade=Math.sqrt(1-age/life),unit=Math.max(.78,s/470)
-  const length=Math.min(age,willow?Math.min(.98,.35+age*.34):.19)
+  const fade=Math.sqrt(Math.max(0,1-age/life)),unit=Math.max(.78,s/470)
+  const length=Math.min(age,willow?Math.min(1.2,.42+age*.4):.26)
   c.strokeStyle=c.fillStyle=color
   c.lineWidth=unit
   c.globalAlpha=fade*.38
   c.beginPath()
   c.moveTo(px,py)
-  for(let j=1;j<=3;j++){
-    const t=age-length*j/3,k=distance(t)
+  const segments=willow?3:1
+  for(let j=1;j<=segments;j++){
+    const t=age-length*j/segments,k=distance(t)
     c.lineTo(x+vx*k,y+(vy-terminal)*k+terminal*t)
   }
   c.stroke()
   c.globalAlpha=fade*(.76+.24*Math.cos(phase+age*21))
   c.fillRect(px-unit,py-unit,2*unit,2*unit)
   if(willow||phase%3===0){
-    for(let j=1;j<=5;j++){
-      const t=age-length*((j*.195+phase*.13)%1),k=distance(t)
+    for(let j=1;j<=3;j++){
+      const t=age-length*((j*.327+phase*.13)%1),k=distance(t)
       c.globalAlpha=fade*(.5+.48*Math.sin(j*13+phase+age*16))
       c.fillRect(x+vx*k,y+(vy-terminal)*k+terminal*t,unit*1.55,unit*1.55)
     }
@@ -375,8 +435,59 @@ function streak(c,x,y,vx,vy,color,age,life,s,willow,phase){
 function fireworks(sky,canvas,sound){
   const c=canvas.getContext('2d')
   let w,h,s,focus=.5,last=performance.now(),clock=0,act=0,lights=0,finalTime=0
+  let rim
   const stars=[],rockets=[],flashes=[]
   const taps=[],lamps=Array.from({length:20},()=>({lift:0,wish:0}))
+  const dust=[],combo=[],wishes=['所愿皆成','岁岁平安','万事顺意','喜乐安宁']
+  let note,cooldown=0
+  function scatter(x,y){
+    for(let i=0;i<3;i++){
+      if(dust.length>=96)dust.shift()
+      dust.push({x,y,vx:Math.random()*52-26,vy:-Math.random()*38,age:0,life:.38+Math.random()*.47})
+    }
+  }
+  function magic(dt){
+    c.save()
+    c.fillStyle='#ffe3a3'
+    for(let i=dust.length-1;i>=0;i--){
+      const p=dust[i]
+      p.age+=dt
+      if(p.age>=p.life){dust.splice(i,1);continue}
+      p.x+=p.vx*dt
+      p.vy+=155*dt
+      p.y+=p.vy*dt
+      c.globalAlpha=1-p.age/p.life
+      const r=c.globalAlpha*3
+      c.drawImage(starGlow,p.x-5,p.y-5,10,10)
+      c.fillRect(p.x-r,p.y-.45,2*r,.9)
+      c.fillRect(p.x-.45,p.y-r,.9,2*r)
+    }
+    if(finalTime>0&&finalTime<1.8){
+      const p=finalTime/1.8
+      for(let i=0;i<108;i++){
+        const a=i*2.4,r=s*(1-p)**3
+        const x=w*.5+s*.52*((i*.617%1)-.5)+r*Math.cos(a+p)
+        const y=h*.35+s*.09*Math.sin(i*14)+r*Math.sin(a+p)
+        c.globalAlpha=Math.sin(Math.PI*p)**2
+        c.drawImage(starGlow,x-3,y-3,6,6)
+      }
+    }
+    if(note){
+      const p=(clock-note.start)/2.1
+      if(p>=1)note=null
+      else{
+        c.globalCompositeOperation='source-over'
+        c.globalAlpha=.85*Math.sin(Math.PI*p)**.55
+        c.font='14px KaiTi,serif'
+        c.textAlign='center'
+        c.shadowColor='#100c1c'
+        c.shadowBlur=4
+        const x=note.x+4*Math.sin(4*p)
+        for(let i=0;i<note.text.length;i++)c.fillText(note.text[i],x,note.y+i*17-p*38)
+      }
+    }
+    c.restore()
+  }
   function touch(x,y){
     if(taps.length>=8)taps.shift()
     taps.push({x,y,age:0})
@@ -386,44 +497,71 @@ function fireworks(sky,canvas,sound){
       const distance=Math.hypot(x-lamp.x,y-lamp.y)
       if(distance<nearest){nearest=distance;hit=lamp}
     }
-    if(hit)hit.wish=1
+    if(hit){
+      hit.wish=1
+      note={start:clock,x:x<w/2?w*.105:w*.895,y:Math.max(128,y-22),
+        text:wishes[Math.floor(Math.random()*wishes.length)]}
+    }
+    if(act!==4||clock<cooldown)return
+    combo.push(clock)
+    while(clock-combo[0]>1.4)combo.shift()
+    if(combo.length===5){
+      combo.length=0
+      cooldown=clock+3
+      for(let i=-3;i<=3;i++){
+        launch(w*(.5+i*.14),h*(.115+i*i*.015),i===0?4:Math.abs(i)%2?2:0,null,true,true)
+      }
+      return true
+    }
   }
   function resize(){
     w=canvas.clientWidth
     h=canvas.clientHeight
     s=Math.min(w,h,900)
-    const d=Math.min(devicePixelRatio,2)
     for(const layer of [sky,canvas]){
+      const d=Math.min(devicePixelRatio,layer===canvas&&w<600?1.5:2)
       layer.width=w*d
       layer.height=h*d
       layer.getContext('2d').scale(d,d)
     }
-    landscape(sky.getContext('2d'),w,h)
+    rim=landscape(sky.getContext('2d'),w,h)
   }
   resize()
   window.addEventListener('resize',resize)
   document.addEventListener('visibilitychange',()=>{last=performance.now()})
-  function launch(x,y,type,onBurst,automatic=false){
-    if(rockets.length>=14)return
-    rockets.push({x,y,type,onBurst,automatic,start:w*(.35+Math.random()*.3),age:0,time:.36+.44*(1-y/h)})
-    sound(false)
+  function launch(x,y,type,onBurst,automatic=false,fan=false){
+    if(rockets.length>=(fan?21:14))return
+    rockets.push({x,y,type,onBurst,automatic,fan,start:fan?w*.5:w*(.35+Math.random()*.3),age:0,time:.36+.44*(1-y/h)})
+    if(!fan||type===4)sound(false)
   }
-  function add(x,y,a,v,color,life,split=false,willow=false){
-    if(stars.length>= (w<600?1050:1600))return
+  function add(x,y,a,v,color,life,split=false,willow=false,fan=false){
+    // Keep room for the fan even when the regular shells fill their budget.
+    const limit=w<600?(fan?760:460):1600
+    if(stars.length>=limit)return
     stars.push({x,y,vx:v*Math.cos(a),vy:v*Math.sin(a),color,life,age:0,split,willow,phase:stars.length})
   }
-  function burst({x,y,type,onBurst,automatic}){
+  function burst({x,y,type,onBurst,automatic,fan}){
     if(!automatic)focus=x/w
-    const palette=palettes[type===0?0:1+Math.floor(Math.random()*4)]
+    const palette=palettes[type===0?0:type===2?4:1+Math.floor(Math.random()*4)]
     flashes.push({x,y,color:palette[0],life:1})
-    sound(true)
+    if(!fan||type===4)sound(true)
     onBurst?.()
-    bouquet(s,type,palette,(...args)=>add(x,y,...args))
+    let index=0
+    bouquet(fan?s*.46:s,type,palette,(...args)=>{
+      const i=index++
+      if(fan&&type!==4){
+        if(i%5)return
+      }else if(w<600&&stars.length>290){
+        // Keep adjacent inner/outer petals and a share of the splitting stars.
+        if(i%4>=2)return
+      }
+      add(x,y,...args,fan)
+    })
   }
   function frame(now){
     requestAnimationFrame(frame)
     if(document.hidden)return
-    const dt=Math.min(.05,(now-last)/1000)
+    const dt=Math.max(0,Math.min(.05,(now-last)/1000))
     last=now
     clock+=dt
     c.clearRect(0,0,w,h)
@@ -439,18 +577,15 @@ function fireworks(sky,canvas,sound){
       if(act===4)finalTime+=dt
       festival(c,w,h,lights,finalTime,lamps,dt)
     }
-    for(let i=0;i<45;i++){
-      c.globalAlpha=.38+.36*Math.sin(i+clock*1.6)
-      glow(c,(i*137.51)%w,(i*97.13)%(h*.72),2,'#fff3d7')
-    }
-    c.globalAlpha=1
+    night(c,w,h,clock)
     for(let i=rockets.length-1;i>=0;i--){
       const r=rockets[i],t=Math.min(1,(r.age+=dt)/r.time)
-      const x=r.start+(r.x-r.start)*t,y=r.y+(h-r.y)*(1-t)**1.6
+      const path=u=>r.start+(r.x-r.start)*u+Math.sin(u*15+r.x)*s*.009*(1-u)
+      const x=path(t),y=r.y+(h-r.y)*(1-t)**1.6
       glow(c,x,y,13,'#ffb352bb')
-      add(x,y,1.57,s*.075,'#ffbe69',.4)
+      add(x,y,1.57+Math.random()-.5,s*.09,'#ffbe69',.32+Math.random()*.36)
       const tail=Math.max(0,t-.16)
-      const tx=r.start+(r.x-r.start)*tail,ty=r.y+(h-r.y)*(1-tail)**1.6
+      const tx=path(tail),ty=r.y+(h-r.y)*(1-tail)**1.6
       const trail=c.createLinearGradient(x,y,tx,ty)
       trail.addColorStop(0,'#fff5d6')
       trail.addColorStop(1,'#ff993300')
@@ -460,7 +595,7 @@ function fireworks(sky,canvas,sound){
       c.moveTo(x,y)
       for(let j=1;j<=5;j++){
         const u=t-(t-tail)*j/5
-        c.lineTo(r.start+(r.x-r.start)*u,r.y+(h-r.y)*(1-u)**1.6)
+        c.lineTo(path(u),r.y+(h-r.y)*(1-u)**1.6)
       }
       c.stroke()
       if(t===1){
@@ -470,7 +605,7 @@ function fireworks(sky,canvas,sound){
     }
     for(let i=flashes.length-1;i>=0;i--){
       const f=flashes[i]
-      illumination(c,w,h,f.x,f.y,f.color,f.life**2,clock)
+      illumination(c,w,h,f.x,f.y,f.color,f.life**2,clock,i===flashes.length-1?rim:null)
       if((f.life-=dt*1.25)<=0)flashes.splice(i,1)
     }
     for(let i=stars.length-1;i>=0;i--){
@@ -488,11 +623,13 @@ function fireworks(sky,canvas,sound){
       }
     }
     c.globalAlpha=1
+    magic(dt)
   }
   requestAnimationFrame(frame)
-  return {touch,launch,scene(n){act=n},get focus(){return focus},reset(){
+  return {touch,scatter,launch,scene(n){act=n},get focus(){return focus},reset(){
     focus=.5
-    taps.length=0
+    note=null
+    taps.length=dust.length=combo.length=cooldown=0
     for(const lamp of lamps){
       lamp.lift=lamp.wish=0
       lamp.visible=false

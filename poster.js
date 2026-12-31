@@ -3,19 +3,27 @@ function savePoster([year,wish,...lines],focus){
   page.width=1080
   page.height=1920
   const c=page.getContext('2d')
-  landscape(c,page.width,page.height)
+  const rim=landscape(c,page.width,page.height)
   c.globalCompositeOperation='lighter'
+  night(c,1080,1920,.64)
   lake(c,page.width,page.height,8)
   festival(c,1080,1920,8,6)
   const center=566+(focus-.5)*120
   for(const [x,y,size,type,t,index] of [
-    [center,325,1040,0,.82,0],[170,490,680,1,.62,3],
-    [910,410,740,2,.77,4],[810,124,420,1,.53,1]
+    [center,325,1040,0,.82,0],[181,439,685,3,.83,3],
+    [910,410,740,2,.77,4],[824,136,420,4,.65,1]
   ]){
-    illumination(c,1080,1920,x,y,palettes[index][0],.58,t)
+    illumination(c,1080,1920,x,y,palettes[index][0],.38,t,type===0?rim:null)
     let phase=0
     bouquet(size,type,palettes[index],(a,v,color,life,split,willow)=>{
-      streak(c,x,y,v*Math.cos(a),v*Math.sin(a),color,t,life,size,willow,phase++)
+      const age=type===3&&!split?t*.52:Math.min(t,life)
+      const [px,py]=streak(c,x,y,v*Math.cos(a),v*Math.sin(a),color,age,life,size,willow,phase++)
+      if(split&&t>life){
+        for(let j=0;j<7;j++){
+          const angle=j*Math.PI*2/7
+          streak(c,px,py,60*Math.cos(angle),60*Math.sin(angle),j%2?color:'#fff3cf',t-life,.9,size,false,j)
+        }
+      }
     })
     c.globalAlpha=1
   }
