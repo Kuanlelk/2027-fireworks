@@ -14,110 +14,80 @@ const scenes=[
 let audio,master,noise,muted=false
 const effectsVolume=.12
 const music=document.querySelector('#bgm')
-const streamURL=music.src
-let decoded,downloading=false,retryAfter=0
-let backup,musicGain,offset=0,startedAt=0
-let failed=false,attempt=0,monitor,lastPosition=0,lastAdvance=0
+const Context=window.AudioContext||window.webkitAudioContext
+let bytes,decoded,decoding=false,retryDelay=1000
+let track,musicGain,offset=0,startedAt=0,fadeTimer
 function musicWanted(){
   return act&&!muted&&!document.hidden
 }
-// ????????????? Range ?????????
-async function bufferMusic(){
-  if(!audio||decoded||downloading||performance.now()<retryAfter)return
-  downloading=true
+async function loadMusic(){
   try{
-    const response=await fetch(streamURL+'&full=1')
-    if(response.status!==200)throw new Error('Incomplete audio response')
-    const bytes=await response.arrayBuffer()
-    const size=Number(response.headers.get('Content-Length'))
-    if(!bytes.byteLength||(size&&bytes.byteLength!==size))throw new Error('Incomplete audio file')
-    decoded=await new Promise((resolve,reject)=>audio.decodeAudioData(bytes,resolve,reject))
+    const response=await fetch(music.src)
+    if(!response.ok)throw new Error('Music unavailable')
+    const data=await response.arrayBuffer()
+    if(data.byteLength<=10000)throw new Error('Music too short')
+    bytes=data
+    await decodeMusic()
   }catch{
-    retryAfter=performance.now()+15000
-  }finally{
-    downloading=false
+    retryMusic()
   }
-  startBackup()
 }
-function startBackup(){
-  if(!failed||backup||!musicWanted()||!decoded||audio.state!=='running')return
-  if(!musicGain){
-    musicGain=audio.createGain()
-    musicGain.connect(audio.destination)
-  }
-  const source=audio.createBufferSource()
-  source.buffer=decoded
-  source.loop=true
-  source.connect(musicGain)
-  ++attempt
-  music.muted=true
-  music.pause()
-  backup=source
-  startedAt=audio.currentTime
-  source.start(0,offset%decoded.duration)
+function retryMusic(){
+  bytes=null
+  setTimeout(loadMusic,retryDelay)
+  retryDelay=Math.min(retryDelay*2,30000)
 }
-function stopBackup(){
-  if(!backup)return
-  offset=(offset+audio.currentTime-startedAt)%decoded.duration
-  backup.stop()
-  backup.disconnect()
-  backup=null
-}
-function recover(){
-  if(!musicWanted()||backup)return
-  failed=true
-  offset=music.currentTime||lastPosition
-  startBackup()
-}
-function observePlayback(){
-  if(!musicWanted()||backup)return
-  bufferMusic()
-  const now=performance.now()
-  if(music.error)return recover()
-  if(!music.paused&&music.currentTime!==lastPosition){
-    lastPosition=music.currentTime
-    lastAdvance=now
-    failed=false
+async function decodeMusic(){
+  if(!bytes||!audio?.decodeAudioData||decoding||!act)return
+  decoding=true
+  try{
+    decoded=await new Promise((resolve,reject)=>audio.decodeAudioData(bytes.slice(0),resolve,reject))
+    bytes=null
+  }catch{
+    retryMusic()
     return
+  }finally{
+    decoding=false
   }
-  // ??????????????????????????????
-  if(!lastPosition&&music.readyState<3)lastAdvance=now
-  if(now-lastAdvance>2500)recover()
-  else startBackup()
+  startMusic()
+}
+function startMusic(){
+  if(!musicWanted()||track||!decoded||audio.state!=='running')return
+  track=audio.createBufferSource()
+  track.buffer=decoded
+  track.loop=true
+  track.connect(musicGain)
+  startedAt=audio.currentTime
+  track.start(0,offset)
+}
+function pauseMusic(){
+  if(!track)return
+  offset=(offset+audio.currentTime-startedAt)%decoded.duration
+  track.stop()
+  track.disconnect()
+  track=null
 }
 function syncMusic(){
+  clearTimeout(fadeTimer)
   if(!musicWanted()){
-    ++attempt
-    clearInterval(monitor)
-    monitor=null
-    stopBackup()
-    music.muted=muted||failed
-    music.pause()
+    if(track&&act&&muted&&!document.hidden){
+      musicGain.gain.setTargetAtTime(0,audio.currentTime,.01)
+      fadeTimer=setTimeout(pauseMusic,60)
+    }else pauseMusic()
+    if(!music.paused)music.pause()
     return
   }
   unlock()
-  if(!monitor){
-    lastAdvance=performance.now()
-    lastPosition=music.currentTime
-    monitor=setInterval(observePlayback,500)
-    bufferMusic()
+  if(!Context||(audio&&!audio.decodeAudioData)){
+    if(music.paused)music.play()?.catch(()=>{})
+    return
   }
-  startBackup()
-  if(backup||(failed&&decoded))return
-  music.muted=false
-  if(music.ended)music.currentTime=0
-  if(music.paused){
-    const id=++attempt
-    music.play()?.catch(()=>{if(id===attempt)recover()})
-  }
+  if(!audio)return
+  musicGain.gain.setTargetAtTime(1,audio.currentTime,.01)
+  decodeMusic()
+  startMusic()
 }
-function resumeMusic(){
-  if(!musicWanted()||backup||!music.paused)return
-  syncMusic()
-}
-music.addEventListener('error',recover)
-music.addEventListener('pause',resumeMusic)
-music.addEventListener('ended',resumeMusic)
+if(Context?.prototype.decodeAudioData)loadMusic()
 window.addEventListener('pageshow',syncMusic)
 window.addEventListener('focus',syncMusic)
 function resetEffects(){
@@ -127,17 +97,22 @@ function resetEffects(){
   master.connect(audio.destination)
 }
 function unlock(){
-  const Context=window.AudioContext||window.webkitAudioContext
   if(muted || !Context)return
   if(!audio){
     try{audio=new Context()}catch{return}
-    audio.onstatechange=startBackup
+    audio.onstatechange=startMusic
+    musicGain=audio.createGain()
+    musicGain.connect(audio.destination)
+    const silent=audio.createBufferSource()
+    silent.buffer=audio.createBuffer(1,1,audio.sampleRate)
+    silent.connect(audio.destination)
+    silent.start()
     resetEffects()
     noise=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate)
     const data=noise.getChannelData(0)
     for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
   }
-  if(audio.state!=='running')audio.resume().catch(()=>{})
+  audio.resume()?.then(startMusic).catch(()=>{})
 }
 function sound(boom){
   if(audio?.state!=='running'||muted||document.hidden)return
@@ -331,7 +306,7 @@ for(const type of ['pointerdown','touchend','click'])document.addEventListener(t
 },true)
 document.addEventListener('visibilitychange',()=>{
   syncMusic()
-  if(document.hidden){cancelPress();audio?.suspend()}
+  if(document.hidden){cancelPress();audio?.suspend()?.catch(()=>{})}
 
   for(const animation of copy.getAnimations({subtree:true})){
     if(animation.playState==="finished")continue
@@ -369,9 +344,8 @@ replay.onclick=()=>{
   show.reset()
   act=0
   syncMusic()
-  failed=false
-  lastPosition=offset=0
-  music.currentTime=0
+  offset=0
+  if(music.currentTime)music.currentTime=0
   hint.classList.remove('progress')
   promptText.textContent=invitation
   hint.hidden=false
@@ -382,7 +356,6 @@ const wechat=/MicroMessenger/i.test(navigator.userAgent)
 function prepareAudio(){
   if(muted||document.hidden)return
   if(act)syncMusic()
-  else unlock()
 }
 if(wechat){
   if(window.WeixinJSBridge)prepareAudio()
