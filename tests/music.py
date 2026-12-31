@@ -5,11 +5,11 @@ from threading import Thread
 from playwright.sync_api import sync_playwright
 
 
-def test_music():
+def test_music(ua=None):
     with ThreadingHTTPServer(("127.0.0.1", 0), SimpleHTTPRequestHandler) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch()
-        page = browser.new_page(user_agent="MicroMessenger", viewport={"width": 390, "height": 780}, has_touch=True)
+        page = browser.new_page(user_agent=ua, viewport={"width": 390, "height": 780}, has_touch=True)
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
@@ -21,7 +21,8 @@ def test_music():
           music.onerror = () => pauses++
         }""")
         page.touchscreen.tap(200, 240)
-        js("document.dispatchEvent(new Event('WeixinJSBridgeReady'))")
+        if ua:
+            js("document.dispatchEvent(new Event('WeixinJSBridgeReady'))")
         page.wait_for_function("music.currentTime > 0.2")
         last = 0
         for i in range(16):
@@ -64,3 +65,4 @@ def test_music():
 
 if __name__ == "__main__":
     test_music()
+    test_music("MicroMessenger")
