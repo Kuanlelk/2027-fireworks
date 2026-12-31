@@ -100,9 +100,9 @@ function reveal(n){
   copy.firstElementChild.textContent=scenes[n][0]
   blessing.hidden=n!==4
   copy.querySelector('p').textContent=scenes[n][1]
-  copy.animate([{opacity:0,transform:'translateY(calc(-50% + 14px))',filter:'blur(5px)'},
-    {opacity:1,transform:'translateY(-50%)',filter:'drop-shadow(0 0 18px #ffbe6555)'}],
-    {duration:1800,easing:'ease-out',fill:'forwards'})
+  copy.animate([{opacity:0,transform:'translateY(calc(-50% + 14px))'},
+    {opacity:1,transform:'translateY(-50%)'}],
+    {duration:1800,easing:'ease-out'})
 }
 function fire(x,y){
   const finale=act===4
@@ -183,6 +183,21 @@ replay.onclick=()=>{
   copy.getAnimations().forEach(a=>a.cancel())
   reveal(0)
 }
-save.onclick=()=>savePoster(scenes[4],show.focus)
+const wechat=/MicroMessenger/i.test(navigator.userAgent)
+function prepareAudio(){
+  if(muted||document.hidden)return
+  unlock()
+  if(act)syncMusic()
+  else{
+    // Prime playback without starting the soundtrack.
+    music.play().catch(()=>{})
+    music.pause()
+  }
+}
+if(wechat){
+  if(window.WeixinJSBridge)prepareAudio()
+  else document.addEventListener('WeixinJSBridgeReady',prepareAudio,{once:true})
+}
+save.onclick=()=>savePoster(scenes[4],show.focus,wechat)
 for(const button of document.querySelectorAll('button'))button.title=button.ariaLabel
 

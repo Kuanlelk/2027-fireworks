@@ -478,7 +478,7 @@ function fireworks(sky,canvas,sound){
       else{
         c.globalCompositeOperation='source-over'
         c.globalAlpha=.85*Math.sin(Math.PI*p)**.55
-        c.font='14px KaiTi,serif'
+        c.font='500 15px "PingFang SC","Microsoft YaHei",sans-serif'
         c.textAlign='center'
         c.shadowColor='#100c1c'
         c.shadowBlur=4
@@ -519,10 +519,10 @@ function fireworks(sky,canvas,sound){
     h=canvas.clientHeight
     s=Math.min(w,h,900)
     for(const layer of [sky,canvas]){
-      const d=Math.min(devicePixelRatio,layer===canvas&&w<600?1.5:2)
-      layer.width=w*d
-      layer.height=h*d
-      layer.getContext('2d').scale(d,d)
+      const d=Math.min(devicePixelRatio,s<600?3:2)
+      layer.width=Math.round(w*d)
+      layer.height=Math.round(h*d)
+      layer.getContext('2d').setTransform(layer.width/w,0,0,layer.height/h,0,0)
     }
     rim=landscape(sky.getContext('2d'),w,h)
   }

@@ -1,4 +1,4 @@
-function savePoster([year,wish,...lines],focus){
+function savePoster([year,wish,...lines],focus,wechat){
   const page=document.createElement('canvas')
   page.width=1080
   page.height=1920
@@ -58,6 +58,10 @@ function savePoster([year,wish,...lines],focus){
   c.font='42px "Songti SC",SimSun,serif'
   c.fillStyle='#fff0d5'
   lines.forEach((line,i)=>c.fillText([...line].join(' '),540,1070+i*88))
+  if(wechat){
+    previewPoster(page.toDataURL('image/png'))
+    return
+  }
   page.toBlob(blob=>{
     const link=document.createElement('a')
     link.href=URL.createObjectURL(blob)
@@ -67,3 +71,27 @@ function savePoster([year,wish,...lines],focus){
   },'image/png')
 }
 
+
+function previewPoster(src){
+  const overlay=document.createElement('div')
+  overlay.className='poster'
+  overlay.setAttribute('role','dialog')
+  overlay.setAttribute('aria-modal','true')
+  overlay.setAttribute('aria-label','保存纪念图')
+  overlay.innerHTML='<strong>长按图片即可保存到手机相册</strong><img alt="跨年纪念图"><button>关闭</button>'
+  overlay.querySelector('img').src=src
+  const close=overlay.querySelector('button')
+  const previous=document.activeElement
+  function dismiss(){
+    overlay.remove()
+    previous?.focus()
+  }
+  close.onclick=dismiss
+  overlay.onclick=e=>{if(e.target===overlay)dismiss()}
+  overlay.onkeydown=e=>{
+    if(e.key==='Escape')dismiss()
+    if(e.key==='Tab')e.preventDefault()
+  }
+  document.body.append(overlay)
+  close.focus()
+}
