@@ -13,68 +13,36 @@ const scenes=[
 ]
 let audio,master,noise,muted=false
 const effectsVolume=.12
-const music=document.querySelector('#bgm')
-const Context=window.AudioContext||window.webkitAudioContext
-let resumeAt=0
-function musicWanted(){
-  return act>0&&!muted&&!document.hidden
-}
-let playError='-'
-function playMusic(){
-  if(music.error)music.load()
-  music.play()?.catch(error=>{
-    playError=(error.name||'Error')+'/'+(error.code??'-')
-  })
-}
+const music=new Audio('./bgm.mp3?v=20270101f')
+music.loop=true
+music.preload='auto'
 function syncMusic(){
-  if(!musicWanted()){
+  music.muted=muted
+  if(!act||muted||document.hidden){
     music.pause()
-    return
+  }else if(music.paused){
+    music.play().catch(error=>{
+      // 部分移动浏览器要等手指抬起才允许播放。
+      if(!['NotAllowedError','AbortError'].includes(error.name))console.error(error)
+    })
   }
-  playMusic()
-  unlock()
-}
-music.addEventListener('error',()=>{
-  if(music.error)resumeAt=music.currentTime||resumeAt
-})
-music.addEventListener('loadedmetadata',()=>{
-  if(resumeAt)music.currentTime=resumeAt
-  resumeAt=0
-})
-for(const type of ['canplay','ended','pause'])music.addEventListener(type,()=>{
-  if(musicWanted()&&music.paused&&!music.error)playMusic()
-})
-if(new URLSearchParams(location.search).get('debug')==='1'){
-  const bar=document.createElement('div')
-  bar.style.cssText='position:fixed;top:0;left:0;z-index:9999;background:#0009;color:white;font:10px monospace;padding:3px;pointer-events:none'
-  document.body.append(bar)
-  const update=()=>{
-    bar.textContent=`e play=${playError} readyState=${music.readyState} networkState=${music.networkState} paused=${music.paused} currentTime=${music.currentTime.toFixed(1)} error=${music.error?.code||0}`
-  }
-  update()
-  setInterval(update,250)
-}
-window.addEventListener('pageshow',syncMusic)
-window.addEventListener('focus',syncMusic)
-function resetEffects(){
-  master?.disconnect()
-  master=audio.createGain()
-  master.gain.value=muted?0:effectsVolume
-  master.connect(audio.destination)
 }
 function unlock(){
+  const Context=window.AudioContext||window.webkitAudioContext
   if(muted || !Context)return
   if(!audio){
-    try{audio=new Context()}catch{return}
-    resetEffects()
+    audio=new Context()
+    master=audio.createGain()
+    master.gain.value=effectsVolume
+    master.connect(audio.destination)
     noise=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate)
     const data=noise.getChannelData(0)
     for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
   }
-  audio.resume()?.catch(()=>{})
+  if(audio.state!=='running')audio.resume()
 }
 function sound(boom){
-  if(audio?.state!=='running'||muted||document.hidden)return
+  if(!audio||muted||document.hidden)return
   const t=audio.currentTime
   function envelope(source,start,volume,length,attack){
     const gain=audio.createGain()
@@ -217,6 +185,7 @@ function fire(x,y){
   const finale=act===4
   if(!finale)act++
   syncMusic()
+  unlock()
   if(finale){
     show.launch(x,y,Math.random()<.08?4:Math.floor(Math.random()*4))
     return
@@ -259,17 +228,16 @@ stage.onpointerdown=e=>{
   }
   if(!show.touch(e.clientX,e.clientY))fire(e.clientX,e.clientY)
 }
-let bridgeUnlocked=false
-for(const type of ['touchstart','touchend','click'])document.addEventListener(type,event=>{
-  if(!stage.contains(event.target)||muted||document.hidden)return
-  if(musicWanted())syncMusic()
-  else playMusic()
-  if(!bridgeUnlocked&&window.WeixinJSBridge)bridgeUnlocked=prepareAudio()
-},true)
+stage.onclick=()=>{
+  if(act){
+    syncMusic()
+    unlock()
+  }
+}
 document.addEventListener('visibilitychange',()=>{
   syncMusic()
-  if(document.hidden){cancelPress();audio?.suspend()?.catch(()=>{})}
-
+  if(document.hidden){cancelPress();audio?.suspend()}
+  else if(act&&!muted)unlock()
   for(const animation of copy.getAnimations({subtree:true})){
     if(animation.playState==="finished")continue
     if(document.hidden)animation.pause()
@@ -290,24 +258,24 @@ stage.onkeydown=e=>{
   if(!e.repeat&&['Enter',' '].includes(e.key))fire(innerWidth/2,innerHeight*.32)
 }
 mute.onclick=()=>{
-  music.muted=muted=!muted
+  muted=!muted
   mute.setAttribute('aria-pressed',String(muted))
   mute.setAttribute('aria-label',muted?'开启声音':'静音')
   mute.title=mute.ariaLabel
+  if(!muted)unlock()
   syncMusic()
   if(master)master.gain.setTargetAtTime(muted?0:effectsVolume,audio.currentTime,.015)
 }
 replay.onclick=()=>{
   clearTimeout(timer)
-  if(audio)resetEffects()
+  audio?.close()
+  audio=master=noise=null
   previousPoint=null
   shot=0
   cancelPress()
   show.reset()
   act=0
-  bridgeUnlocked=false
-  music.pause()
-  resumeAt=0
+  syncMusic()
   music.currentTime=0
   hint.classList.remove('progress')
   promptText.textContent=invitation
@@ -317,17 +285,19 @@ replay.onclick=()=>{
 }
 const wechat=/MicroMessenger/i.test(navigator.userAgent)
 function prepareAudio(){
-  try{
-    window.WeixinJSBridge.invoke('getNetworkType',{},()=>{
-      if(musicWanted())playMusic()
-    })
-    return true
-  }catch{
-    return false
+  if(muted||document.hidden)return
+  unlock()
+  if(act)syncMusic()
+  else{
+    // Prime playback without starting the soundtrack.
+    music.play().catch(()=>{})
+    music.pause()
   }
 }
-if(window.WeixinJSBridge)prepareAudio()
-else document.addEventListener('WeixinJSBridgeReady',prepareAudio,{once:true})
+if(wechat){
+  if(window.WeixinJSBridge)prepareAudio()
+  else document.addEventListener('WeixinJSBridgeReady',prepareAudio,{once:true})
+}
 save.onclick=()=>savePoster(scenes[4],show.focus,wechat,card)
 for(const button of document.querySelectorAll('nav button'))button.title=button.ariaLabel
 
