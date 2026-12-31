@@ -15,79 +15,39 @@ let audio,master,noise,muted=false
 const effectsVolume=.12
 const music=document.querySelector('#bgm')
 const Context=window.AudioContext||window.webkitAudioContext
-let bytes,decoded,decoding=false,retryDelay=1000
-let track,musicGain,offset=0,startedAt=0,fadeTimer
+let resumeAt=0
 function musicWanted(){
-  return act&&!muted&&!document.hidden
-}
-async function loadMusic(){
-  try{
-    const response=await fetch(music.src)
-    if(!response.ok)throw new Error('Music unavailable')
-    const data=await response.arrayBuffer()
-    if(data.byteLength<=10000)throw new Error('Music too short')
-    bytes=data
-    await decodeMusic()
-  }catch{
-    retryMusic()
-  }
-}
-function retryMusic(){
-  bytes=null
-  setTimeout(loadMusic,retryDelay)
-  retryDelay=Math.min(retryDelay*2,30000)
-}
-async function decodeMusic(){
-  if(!bytes||!audio?.decodeAudioData||decoding||!act)return
-  decoding=true
-  try{
-    decoded=await new Promise((resolve,reject)=>audio.decodeAudioData(bytes.slice(0),resolve,reject))
-    bytes=null
-  }catch{
-    retryMusic()
-    return
-  }finally{
-    decoding=false
-  }
-  startMusic()
-}
-function startMusic(){
-  if(!musicWanted()||track||!decoded||audio.state!=='running')return
-  track=audio.createBufferSource()
-  track.buffer=decoded
-  track.loop=true
-  track.connect(musicGain)
-  startedAt=audio.currentTime
-  track.start(0,offset)
-}
-function pauseMusic(){
-  if(!track)return
-  offset=(offset+audio.currentTime-startedAt)%decoded.duration
-  track.stop()
-  track.disconnect()
-  track=null
+  return act>0&&!muted&&!document.hidden
 }
 function syncMusic(){
-  clearTimeout(fadeTimer)
   if(!musicWanted()){
-    if(track&&act&&muted&&!document.hidden){
-      musicGain.gain.setTargetAtTime(0,audio.currentTime,.01)
-      fadeTimer=setTimeout(pauseMusic,60)
-    }else pauseMusic()
-    if(!music.paused)music.pause()
+    music.pause()
     return
   }
+  if(music.error)music.load()
+  music.play()?.catch(()=>{})
   unlock()
-  if(!Context||(audio&&!audio.decodeAudioData)){
-    if(music.paused)music.play()?.catch(()=>{})
-    return
-  }
-  if(!audio)return
-  musicGain.gain.setTargetAtTime(1,audio.currentTime,.01)
-  decodeMusic()
-  startMusic()
 }
-if(Context?.prototype.decodeAudioData)loadMusic()
+music.addEventListener('error',()=>{
+  if(music.error)resumeAt=music.currentTime||resumeAt
+})
+music.addEventListener('loadedmetadata',()=>{
+  if(resumeAt)music.currentTime=resumeAt
+  resumeAt=0
+})
+for(const type of ['canplay','ended','pause'])music.addEventListener(type,()=>{
+  if(musicWanted()&&music.paused&&!music.error)music.play()?.catch(()=>{})
+})
+if(new URLSearchParams(location.search).get('debug')==='1'){
+  const bar=document.createElement('div')
+  bar.style.cssText='position:fixed;top:0;left:0;z-index:9999;background:#0009;color:white;font:10px monospace;padding:3px;pointer-events:none'
+  document.body.append(bar)
+  const update=()=>{
+    bar.textContent=`d readyState=${music.readyState} networkState=${music.networkState} paused=${music.paused} currentTime=${music.currentTime.toFixed(1)} error=${music.error?.code||0}`
+  }
+  update()
+  setInterval(update,250)
+}
 window.addEventListener('pageshow',syncMusic)
 window.addEventListener('focus',syncMusic)
 function resetEffects(){
@@ -100,19 +60,12 @@ function unlock(){
   if(muted || !Context)return
   if(!audio){
     try{audio=new Context()}catch{return}
-    audio.onstatechange=startMusic
-    musicGain=audio.createGain()
-    musicGain.connect(audio.destination)
-    const silent=audio.createBufferSource()
-    silent.buffer=audio.createBuffer(1,1,audio.sampleRate)
-    silent.connect(audio.destination)
-    silent.start()
     resetEffects()
     noise=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate)
     const data=noise.getChannelData(0)
     for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
   }
-  audio.resume()?.then(startMusic).catch(()=>{})
+  audio.resume()?.catch(()=>{})
 }
 function sound(boom){
   if(audio?.state!=='running'||muted||document.hidden)return
@@ -300,7 +253,7 @@ stage.onpointerdown=e=>{
   }
   if(!show.touch(e.clientX,e.clientY))fire(e.clientX,e.clientY)
 }
-for(const type of ['pointerdown','touchend','click'])document.addEventListener(type,event=>{
+for(const type of ['touchstart','touchend','click'])document.addEventListener(type,event=>{
   if(!musicWanted()||mute.contains(event.target)||replay.contains(event.target))return
   syncMusic()
 },true)
@@ -328,7 +281,7 @@ stage.onkeydown=e=>{
   if(!e.repeat&&['Enter',' '].includes(e.key))fire(innerWidth/2,innerHeight*.32)
 }
 mute.onclick=()=>{
-  muted=!muted
+  music.muted=muted=!muted
   mute.setAttribute('aria-pressed',String(muted))
   mute.setAttribute('aria-label',muted?'开启声音':'静音')
   mute.title=mute.ariaLabel
@@ -343,9 +296,9 @@ replay.onclick=()=>{
   cancelPress()
   show.reset()
   act=0
-  syncMusic()
-  offset=0
-  if(music.currentTime)music.currentTime=0
+  music.pause()
+  resumeAt=0
+  music.currentTime=0
   hint.classList.remove('progress')
   promptText.textContent=invitation
   hint.hidden=false
@@ -354,8 +307,7 @@ replay.onclick=()=>{
 }
 const wechat=/MicroMessenger/i.test(navigator.userAgent)
 function prepareAudio(){
-  if(muted||document.hidden)return
-  if(act)syncMusic()
+  if(musicWanted())music.play()?.catch(()=>{})
 }
 if(wechat){
   if(window.WeixinJSBridge)prepareAudio()
