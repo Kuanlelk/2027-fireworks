@@ -16,17 +16,47 @@ const effectsVolume=.12
 const music=new Audio('./bgm.mp3')
 music.loop=true
 music.preload='auto'
+let recoveryTimer,lastPosition
+function musicWanted(){
+  return act&&!muted&&!document.hidden
+}
 function syncMusic(){
   music.muted=muted
-  if(!act||muted||document.hidden){
+  if(!musicWanted()){
+    clearInterval(recoveryTimer)
+    recoveryTimer=null
     music.pause()
-  }else if(music.paused){
+    return
+  }
+  if(!recoveryTimer){
+    lastPosition=music.currentTime
+    recoveryTimer=setInterval(checkMusic,3000)
+  }
+  if(music.ended)music.currentTime=0
+  if(music.paused){
     music.play().catch(error=>{
       // 部分移动浏览器要等手指抬起才允许播放。
       if(!['NotAllowedError','AbortError'].includes(error.name))console.error(error)
     })
   }
 }
+// 有些手机中断后仍显示播放中。仅在已有数据且进度停住时重启播放，避免打断正常缓冲。
+function checkMusic(){
+  if(!musicWanted())return
+  if(!music.paused&&!music.seeking&&music.readyState>=3&&music.currentTime===lastPosition){
+    music.pause()
+  }
+  lastPosition=music.currentTime
+  if(music.paused||music.ended)syncMusic()
+}
+function resumeMusic(){
+  if(musicWanted())syncMusic()
+}
+music.addEventListener('pause',resumeMusic)
+music.addEventListener('ended',resumeMusic)
+music.addEventListener('canplay',resumeMusic)
+window.addEventListener('pageshow',resumeMusic)
+window.addEventListener('focus',resumeMusic)
 function unlock(){
   const Context=window.AudioContext||window.webkitAudioContext
   if(muted || !Context)return
