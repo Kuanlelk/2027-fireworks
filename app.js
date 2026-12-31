@@ -79,6 +79,9 @@ const dialog=document.querySelector('dialog')
 const form=dialog.querySelector('form')
 const customize=document.querySelector('#customize')
 const fields=[...form.querySelectorAll('[name]')]
+const params=new URLSearchParams(location.search)
+const isMaker=params.get('maker')==='2027'
+const shareKeys=['to','from','msg']
 function readCard(params){
   const card={}
   for(const field of fields){
@@ -87,7 +90,7 @@ function readCard(params){
   }
   return card
 }
-let card=readCard(new URLSearchParams(location.search))
+let card=readCard(params)
 function renderCard(){
   document.querySelector('#recipient').textContent=card.to?'致 '+card.to:''
   document.querySelector('#signature').textContent=card.from?'—— '+card.from:''
@@ -101,24 +104,34 @@ function clearFeedback(){
   link.hidden=true
   statusLine.textContent=''
 }
-customize.onclick=()=>{
+function openCustomize(){
+  if(!isMaker)return
   for(const field of fields)field.value=card[field.name]
   clearFeedback()
   dialog.showModal()
 }
+if(isMaker){
+  customize.hidden=false
+  customize.onclick=openCustomize
+}
 form.oninput=clearFeedback
 form.querySelector('#dismiss').onclick=()=>dialog.close()
-function cardURL(data){
+function cardURL(data,keepMaker=false){
   const url=new URL(location.href.split(/[?#]/)[0])
-  for(const [key,value] of Object.entries(data))if(value)url.searchParams.set(key,value)
+  for(const key of shareKeys){
+    const value=(data[key]||'').trim()
+    if(value)url.searchParams.set(key,value)
+  }
+  if(keepMaker&&isMaker)url.searchParams.set('maker','2027')
   return url.href
 }
 form.onsubmit=e=>{
   e.preventDefault()
+  if(!isMaker)return
   card=readCard(new FormData(form))
   renderCard()
   dialog.close()
-  if(location.protocol!=='file:')history.replaceState(null,'',cardURL(card))
+  if(location.protocol!=='file:')history.replaceState(null,'',cardURL(card,true))
 }
 form.querySelector('#share').onclick=async()=>{
   const url=cardURL(readCard(new FormData(form)))
@@ -163,7 +176,7 @@ function reveal(n){
   copy.classList.toggle("finale",n===4)
   copy.classList.toggle('story',n>0&&n<4)
   copy.firstElementChild.textContent=scenes[n][0]
-  customize.hidden=blessing.parentElement.hidden=n!==4
+  blessing.parentElement.hidden=n!==4
   copy.querySelector('p').textContent=scenes[n][1]
   copy.animate([{opacity:0},{opacity:1}],
     {duration:1800,easing:'ease-out'})
