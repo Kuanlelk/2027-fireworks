@@ -13,14 +13,40 @@ const scenes=[
 ]
 let audio,master,noise,muted=false
 const effectsVolume=.12
-const music=new Audio('./bgm.mp3')
-music.loop=true
-music.preload='auto'
-let recoveryTimer,lastPosition
+const music=document.querySelector('#bgm')
+const streamURL=music.src
+const stallDelay=3000
+let recoveryTimer,lastPosition=0,lastAdvance=0,seekTo=null
+let cachedURL,downloading=false,nextDownload=0,nextReload=0
 function musicWanted(){
   return act&&!muted&&!document.hidden
 }
-function syncMusic(){
+// 独立下载整曲，避免复用卡住的 Range 请求，只保留一个压缩音频 Blob。
+async function bufferMusic(){
+  if(cachedURL||downloading||performance.now()<nextDownload)return
+  downloading=true
+  const controller=new AbortController()
+  const timeout=setTimeout(()=>controller.abort(),120000)
+  try{
+    const response=await fetch(streamURL+'&full=1',{signal:controller.signal})
+    if(response.status!==200)throw new Error('Incomplete audio response')
+    const blob=await response.blob()
+    const size=Number(response.headers.get('Content-Length'))
+    if(!blob.size||(size&&blob.size!==size))throw new Error('Incomplete audio file')
+    cachedURL=URL.createObjectURL(blob)
+  }catch{
+    nextDownload=performance.now()+15000
+  }finally{
+    clearTimeout(timeout)
+    downloading=false
+  }
+}
+function playMusic(){
+  music.play().catch(()=>{
+    // 手势限制由下一次点击解除，媒体错误由进度检查恢复。
+  })
+}
+function syncMusic(gesture=false){
   music.muted=muted
   if(!musicWanted()){
     clearInterval(recoveryTimer)
@@ -29,26 +55,43 @@ function syncMusic(){
     return
   }
   if(!recoveryTimer){
-    lastPosition=music.currentTime
-    recoveryTimer=setInterval(checkMusic,3000)
+    lastAdvance=performance.now()
+    recoveryTimer=setInterval(checkMusic,500)
+    bufferMusic()
   }
   if(music.ended)music.currentTime=0
-  if(music.paused){
-    music.play().catch(error=>{
-      // 部分移动浏览器要等手指抬起才允许播放。
-      if(!['NotAllowedError','AbortError'].includes(error.name))console.error(error)
-    })
-  }
+  if(gesture||music.paused)playMusic()
 }
-// 有些手机中断后仍显示播放中。仅在已有数据且进度停住时重启播放，避免打断正常缓冲。
 function checkMusic(){
   if(!musicWanted())return
-  if(!music.paused&&!music.seeking&&music.readyState>=3&&music.currentTime===lastPosition){
-    music.pause()
+  const now=performance.now()
+  if(seekTo===null&&music.currentTime!==lastPosition&&!music.error){
+    lastPosition=music.currentTime
+    lastAdvance=now
+    nextReload=0
+    return
   }
-  lastPosition=music.currentTime
-  if(music.paused||music.ended)syncMusic()
+  if(!music.error&&now-lastAdvance<stallDelay)return
+  if(seekTo!==null&&!music.error&&now<nextReload)return
+  bufferMusic()
+  const useCache=cachedURL&&music.src!==cachedURL
+  if(!useCache&&now<nextReload)return
+  // 即使 paused 为 false 或 readyState 只有 2，也要替换断掉的请求。
+  seekTo=seekTo??(music.currentTime||lastPosition)
+  lastAdvance=now
+  nextReload=now+15000
+  music.src=useCache?cachedURL:streamURL+'&retry='+Date.now()
+  music.load()
+  playMusic()
 }
+music.addEventListener('loadedmetadata',()=>{
+  if(seekTo===null)return
+  music.currentTime=seekTo
+  lastPosition=seekTo
+  seekTo=null
+  lastAdvance=performance.now()
+})
+for(const event of ['waiting','stalled','abort','error'])music.addEventListener(event,checkMusic)
 function resumeMusic(){
   if(musicWanted())syncMusic()
 }
@@ -57,22 +100,26 @@ music.addEventListener('ended',resumeMusic)
 music.addEventListener('canplay',resumeMusic)
 window.addEventListener('pageshow',resumeMusic)
 window.addEventListener('focus',resumeMusic)
+function resetEffects(){
+  master?.disconnect()
+  master=audio.createGain()
+  master.gain.value=muted?0:effectsVolume
+  master.connect(audio.destination)
+}
 function unlock(){
   const Context=window.AudioContext||window.webkitAudioContext
   if(muted || !Context)return
   if(!audio){
-    audio=new Context()
-    master=audio.createGain()
-    master.gain.value=effectsVolume
-    master.connect(audio.destination)
+    try{audio=new Context()}catch{return}
+    resetEffects()
     noise=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate)
     const data=noise.getChannelData(0)
     for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
   }
-  if(audio.state!=='running')audio.resume()
+  if(audio.state!=='running')audio.resume().catch(()=>{})
 }
 function sound(boom){
-  if(!audio||muted||document.hidden)return
+  if(audio?.state!=='running'||muted||document.hidden)return
   const t=audio.currentTime
   function envelope(source,start,volume,length,attack){
     const gain=audio.createGain()
@@ -258,12 +305,12 @@ stage.onpointerdown=e=>{
   }
   if(!show.touch(e.clientX,e.clientY))fire(e.clientX,e.clientY)
 }
-stage.onclick=()=>{
-  if(act){
-    syncMusic()
-    unlock()
-  }
-}
+document.addEventListener('click',event=>{
+  if(!musicWanted()||mute.contains(event.target)||replay.contains(event.target))return
+  unlock()
+  checkMusic()
+  syncMusic(true)
+},true)
 document.addEventListener('visibilitychange',()=>{
   syncMusic()
   if(document.hidden){cancelPress();audio?.suspend()}
@@ -298,14 +345,15 @@ mute.onclick=()=>{
 }
 replay.onclick=()=>{
   clearTimeout(timer)
-  audio?.close()
-  audio=master=noise=null
+  if(audio)resetEffects()
   previousPoint=null
   shot=0
   cancelPress()
   show.reset()
   act=0
   syncMusic()
+  seekTo=null
+  lastPosition=nextReload=0
   music.currentTime=0
   hint.classList.remove('progress')
   promptText.textContent=invitation
