@@ -19,13 +19,19 @@ let resumeAt=0
 function musicWanted(){
   return act>0&&!muted&&!document.hidden
 }
+let playError='-'
+function playMusic(){
+  if(music.error)music.load()
+  music.play()?.catch(error=>{
+    playError=(error.name||'Error')+'/'+(error.code??'-')
+  })
+}
 function syncMusic(){
   if(!musicWanted()){
     music.pause()
     return
   }
-  if(music.error)music.load()
-  music.play()?.catch(()=>{})
+  playMusic()
   unlock()
 }
 music.addEventListener('error',()=>{
@@ -36,14 +42,14 @@ music.addEventListener('loadedmetadata',()=>{
   resumeAt=0
 })
 for(const type of ['canplay','ended','pause'])music.addEventListener(type,()=>{
-  if(musicWanted()&&music.paused&&!music.error)music.play()?.catch(()=>{})
+  if(musicWanted()&&music.paused&&!music.error)playMusic()
 })
 if(new URLSearchParams(location.search).get('debug')==='1'){
   const bar=document.createElement('div')
   bar.style.cssText='position:fixed;top:0;left:0;z-index:9999;background:#0009;color:white;font:10px monospace;padding:3px;pointer-events:none'
   document.body.append(bar)
   const update=()=>{
-    bar.textContent=`d readyState=${music.readyState} networkState=${music.networkState} paused=${music.paused} currentTime=${music.currentTime.toFixed(1)} error=${music.error?.code||0}`
+    bar.textContent=`e play=${playError} readyState=${music.readyState} networkState=${music.networkState} paused=${music.paused} currentTime=${music.currentTime.toFixed(1)} error=${music.error?.code||0}`
   }
   update()
   setInterval(update,250)
@@ -253,9 +259,12 @@ stage.onpointerdown=e=>{
   }
   if(!show.touch(e.clientX,e.clientY))fire(e.clientX,e.clientY)
 }
+let bridgeUnlocked=false
 for(const type of ['touchstart','touchend','click'])document.addEventListener(type,event=>{
-  if(!musicWanted()||mute.contains(event.target)||replay.contains(event.target))return
-  syncMusic()
+  if(!stage.contains(event.target)||muted||document.hidden)return
+  if(musicWanted())syncMusic()
+  else playMusic()
+  if(!bridgeUnlocked&&window.WeixinJSBridge)bridgeUnlocked=prepareAudio()
 },true)
 document.addEventListener('visibilitychange',()=>{
   syncMusic()
@@ -296,6 +305,7 @@ replay.onclick=()=>{
   cancelPress()
   show.reset()
   act=0
+  bridgeUnlocked=false
   music.pause()
   resumeAt=0
   music.currentTime=0
@@ -307,12 +317,17 @@ replay.onclick=()=>{
 }
 const wechat=/MicroMessenger/i.test(navigator.userAgent)
 function prepareAudio(){
-  if(musicWanted())music.play()?.catch(()=>{})
+  try{
+    window.WeixinJSBridge.invoke('getNetworkType',{},()=>{
+      if(musicWanted())playMusic()
+    })
+    return true
+  }catch{
+    return false
+  }
 }
-if(wechat){
-  if(window.WeixinJSBridge)prepareAudio()
-  else document.addEventListener('WeixinJSBridgeReady',prepareAudio,{once:true})
-}
+if(window.WeixinJSBridge)prepareAudio()
+else document.addEventListener('WeixinJSBridgeReady',prepareAudio,{once:true})
 save.onclick=()=>savePoster(scenes[4],show.focus,wechat,card)
 for(const button of document.querySelectorAll('nav button'))button.title=button.ariaLabel
 
