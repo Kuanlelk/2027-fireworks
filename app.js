@@ -75,7 +75,72 @@ const show=fireworks(sky,sparks,sound)
 const promptText=hint.querySelector('span')
 const invitation=promptText.textContent
 const blessing=copy.querySelector('.blessing')
-blessing.textContent=scenes[4].slice(2).join('\n')
+const dialog=document.querySelector('dialog')
+const form=dialog.querySelector('form')
+const customize=document.querySelector('#customize')
+const fields=[...form.querySelectorAll('[name]')]
+function readCard(params){
+  const card={}
+  for(const field of fields){
+    const value=(params.get(field.name)||'').replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,'').trim()
+    card[field.name]=value.slice(0,field.maxLength).replace(/[\ud800-\udbff]$/,'')
+  }
+  return card
+}
+let card=readCard(new URLSearchParams(location.search))
+function renderCard(){
+  document.querySelector('#recipient').textContent=card.to?'致 '+card.to:''
+  document.querySelector('#signature').textContent=card.from?'—— '+card.from:''
+  blessing.textContent=card.msg||scenes[4].slice(2).join('\n')
+  blessing.classList.toggle('personal',!!card.msg)
+}
+renderCard()
+const statusLine=form.querySelector('output')
+const link=form.querySelector('#link')
+function clearFeedback(){
+  link.hidden=true
+  statusLine.textContent=''
+}
+customize.onclick=()=>{
+  for(const field of fields)field.value=card[field.name]
+  clearFeedback()
+  dialog.showModal()
+}
+form.oninput=clearFeedback
+form.querySelector('#dismiss').onclick=()=>dialog.close()
+function cardURL(data){
+  const url=new URL(location.href.split(/[?#]/)[0])
+  for(const [key,value] of Object.entries(data))if(value)url.searchParams.set(key,value)
+  return url.href
+}
+form.onsubmit=e=>{
+  e.preventDefault()
+  card=readCard(new FormData(form))
+  renderCard()
+  dialog.close()
+  if(location.protocol!=='file:')history.replaceState(null,'',cardURL(card))
+}
+form.querySelector('#share').onclick=async()=>{
+  const url=cardURL(readCard(new FormData(form)))
+  clearFeedback()
+  try{
+    await navigator.clipboard.writeText(url)
+  }catch{
+    link.value=url
+    link.hidden=false
+    link.focus()
+    link.select()
+    link.setSelectionRange(0,url.length)
+    let copied=false
+    try{copied=document.execCommand('copy')}catch{}
+    if(!copied){
+      statusLine.textContent='链接已选中，请长按复制'
+      return
+    }
+    link.hidden=true
+  }
+  statusLine.textContent='专属链接已复制'
+}
 const volley=[.2,.8,.48,.1,.69,.36,.9]
 let act=0,previousPoint,timer,shot=0
 function scheduleFireworks(double=false){
@@ -98,10 +163,9 @@ function reveal(n){
   copy.classList.toggle("finale",n===4)
   copy.classList.toggle('story',n>0&&n<4)
   copy.firstElementChild.textContent=scenes[n][0]
-  blessing.hidden=n!==4
+  customize.hidden=blessing.parentElement.hidden=n!==4
   copy.querySelector('p').textContent=scenes[n][1]
-  copy.animate([{opacity:0,transform:'translateY(calc(-50% + 14px))'},
-    {opacity:1,transform:'translateY(-50%)'}],
+  copy.animate([{opacity:0},{opacity:1}],
     {duration:1800,easing:'ease-out'})
 }
 function fire(x,y){
@@ -123,10 +187,32 @@ function fire(x,y){
   show.launch(x,y,n-1,()=>{if(act===n)reveal(n)})
   if(n===4)scheduleFireworks()
 }
+let press
+function cancelPress(){
+  press=null
+  previousPoint=null
+  show.charge(null)
+}
+stage.oncontextmenu=e=>e.preventDefault()
+stage.onpointerup=e=>{
+  if(press?.id!==e.pointerId)return
+  const {x,y,start}=press
+  cancelPress()
+  if(performance.now()-start>=show.holdTime){
+    unlock()
+    show.supernova(x,y,card.to)
+  }else if(!show.touch(x,y))fire(x,y)
+}
+stage.onlostpointercapture=stage.onpointercancel=cancelPress
 stage.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0)return
   stage.setPointerCapture(e.pointerId)
   previousPoint=e
+  if(act===4){
+    press={x:e.clientX,y:e.clientY,id:e.pointerId,start:performance.now()}
+    show.charge(press)
+    return
+  }
   if(!show.touch(e.clientX,e.clientY))fire(e.clientX,e.clientY)
 }
 stage.onclick=()=>{
@@ -137,7 +223,7 @@ stage.onclick=()=>{
 }
 document.addEventListener('visibilitychange',()=>{
   syncMusic()
-  if(document.hidden)audio?.suspend()
+  if(document.hidden){cancelPress();audio?.suspend()}
   else if(act&&!muted)unlock()
   for(const animation of copy.getAnimations({subtree:true})){
     if(animation.playState==="finished")continue
@@ -154,7 +240,7 @@ stage.onpointermove=e=>{
   for(let i=1;i<=steps;i++)show.scatter(from.clientX+dx*i/steps,from.clientY+dy*i/steps)
   previousPoint=e
 }
-stage.onpointerleave=stage.onpointercancel=()=>{previousPoint=null}
+stage.onpointerleave=()=>{previousPoint=null}
 stage.onkeydown=e=>{
   if(!e.repeat&&['Enter',' '].includes(e.key))fire(innerWidth/2,innerHeight*.32)
 }
@@ -173,6 +259,7 @@ replay.onclick=()=>{
   audio=master=noise=null
   previousPoint=null
   shot=0
+  cancelPress()
   show.reset()
   act=0
   syncMusic()
@@ -198,6 +285,6 @@ if(wechat){
   if(window.WeixinJSBridge)prepareAudio()
   else document.addEventListener('WeixinJSBridgeReady',prepareAudio,{once:true})
 }
-save.onclick=()=>savePoster(scenes[4],show.focus,wechat)
-for(const button of document.querySelectorAll('button'))button.title=button.ariaLabel
+save.onclick=()=>savePoster(scenes[4],show.focus,wechat,card)
+for(const button of document.querySelectorAll('nav button'))button.title=button.ariaLabel
 

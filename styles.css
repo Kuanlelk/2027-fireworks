@@ -1,10 +1,10 @@
 ﻿*{box-sizing:border-box}
 body{margin:0;background:#030716;color:#ffe5b6;font-family:"Times New Roman","Songti SC",SimSun,serif;user-select:none;-webkit-user-select:none}
 main,canvas{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
-html,body,main{overscroll-behavior:none;touch-action:none}
-main{cursor:crosshair;text-align:center;-webkit-tap-highlight-color:transparent}
+main{overscroll-behavior:none;touch-action:none}
+main{-webkit-touch-callout:none;cursor:crosshair;text-align:center;-webkit-tap-highlight-color:transparent}
 section,aside{position:absolute;width:100%;pointer-events:none}
-section{top:42%;transform:translateY(-50%)}
+section{top:0;bottom:16%;height:fit-content;margin:auto;isolation:isolate}
 h1{margin:0;font-size:min(24vw,20vh);font-weight:400;line-height:1.1;letter-spacing:.055em;padding-left:.055em;--gold:linear-gradient(165deg,#c88b45 6%,#ffedbd 32%,#fff6de 46%,#d99a50 66%,#ffebba 81%);background:var(--gold);-webkit-background-clip:text;background-clip:text;color:transparent}
 p{margin:1.2em 0 0;font-size:clamp(17px,2.5vh,26px);letter-spacing:.55em;display:flex;align-items:center;justify-content:center}
 p:before,p:after{content:"";height:1px;width:min(15vw,105px);margin:0 1em;background:linear-gradient(90deg,transparent,#eac58d)}
@@ -22,28 +22,28 @@ aside i:after{animation-delay:-1.4s}
 .progress i{display:none}
 .blessing{margin-top:1.7em;white-space:pre-line;font-size:clamp(16px,2.1vh,22px);line-height:2;letter-spacing:.22em;padding-left:.22em;color:#fff0d8;text-shadow:0 1px 5px #030716,0 0 14px #030716}
 @media(prefers-reduced-motion:reduce){aside i,aside i:before,aside i:after{animation:none}}
-@media(max-height:500px){.blessing{margin-top:.6em;line-height:1.5;font-size:14px}section{top:48%}aside{top:70%}}
+@media(max-height:500px){.blessing{margin-top:.6em;line-height:1.5;font-size:14px}section{bottom:4%}aside{top:70%}}
 nav{position:fixed;right:max(3vw,12px);top:calc(env(safe-area-inset-top) + 3vh);display:flex;gap:4px}
 button{border:none;background:none;width:44px;height:44px;color:#fff0d5;opacity:.63;cursor:pointer}
 button:hover,button:focus-visible{opacity:1}
 svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .slash{display:none}
 [aria-pressed=true] .slash{display:block}
-@media(max-width:500px) and (min-height:501px){section{top:41%}}
+@media(max-width:500px) and (min-height:501px){section{bottom:18%}}
 
-.finale{top:47%}
+.finale{bottom:6%}
 .finale h1{font-size:min(23vw,16vh);position:relative;width:fit-content;margin:auto}
 .finale h1:after{
   content:"岁安";position:absolute;top:22%;left:103%;writing-mode:vertical-rl;
   font: bold min(3vw,2.1vh)/1.35 "KaiTi",serif;letter-spacing:.12em;
   color:#ffe6bd;background:#ae3226;padding:.25em .06em .13em;
   border:1px solid #ea8061;border-radius:.22em;box-shadow:inset 0 0 0 1px #7b1812;
-  transform:rotate(4deg)
+
 }
 .finale p{margin-top:.48em;font-size:min(5.6vw,3.4vh);text-shadow:0 1px 8px #08122d}
 .finale .blessing{margin-top:1.35em;font-size:min(4.1vw,2.25vh,23px);line-height:2.12}
 @media(max-height:550px){
-  .finale{top:51%}
+  .finale{bottom:-2%}
   .finale .blessing{font-size:min(3.6vh,16px);line-height:1.55;margin-top:.7em}
   .finale p{font-size:4.4vh}
 }
@@ -86,3 +86,26 @@ section p,.story h1{text-shadow:0 1px 3px #03071699}
   -webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto
 }
 .poster button{flex:none;width:112px;border:1px solid #edc58799;background:#ffc46512;border-radius:24px;opacity:1;font:inherit}
+.letter{display:flow-root}
+[hidden]{display:none!important}
+#recipient,#signature{font-size:min(4vw,2vh,19px);line-height:1.6;letter-spacing:.15em;color:#ffda99;text-shadow:0 1px 4px #030716}
+#recipient:not(:empty){margin-top:1em}
+#recipient:not(:empty)+.blessing{margin-top:.35em}
+#signature:not(:empty){margin-top:.45em}
+.personal{max-width:min(84vw,17em);margin-inline:auto;overflow-wrap:anywhere;text-wrap:balance;letter-spacing:.1em}
+#customize,dialog{border:1px solid #edc58766;background:#121324ad;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);color:inherit}
+#customize{width:62px;border-radius:24px;font-family:inherit;font-size:15px;letter-spacing:.12em;opacity:.92}
+dialog{width:min(90vw,380px);max-height:86vh;padding:28px 24px 20px;border-radius:18px;background-color:#101222ed;font:15px/1.5 "PingFang SC","Microsoft YaHei",sans-serif}
+dialog::backdrop{background:#02041099}
+dialog h2{font:400 22px "Songti SC",SimSun,serif;margin:0 0 22px;letter-spacing:.1em}
+dialog label{display:block;margin-bottom:16px;color:#efd3a3}
+dialog input{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid #edc58745;border-radius:8px;background:#05081777;font-size:16px;color:#fff3dc;user-select:text;-webkit-user-select:text}
+dialog input::placeholder{color:#aba8a4}
+dialog button{width:100%;opacity:1;font:inherit}
+#dismiss{position:absolute;right:8px;top:12px;width:44px;font-size:24px}
+#share{border-radius:24px;background:linear-gradient(110deg,#e3b478,#ffe5b6);color:#281806;margin:6px 0}
+dialog output{display:block;text-align:center}
+@media(max-height:650px){
+  .letter #recipient,.letter #signature{margin-top:.2em;font-size:min(3vh,15px)}
+  .finale .letter .blessing{line-height:1.55;font-size:min(3vh,17px);margin-top:.5em}
+}

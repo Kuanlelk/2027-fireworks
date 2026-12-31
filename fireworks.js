@@ -440,6 +440,66 @@ function fireworks(sky,canvas,sound){
   const taps=[],lamps=Array.from({length:20},()=>({lift:0,wish:0}))
   const dust=[],combo=[],wishes=['所愿皆成','岁岁平安','万事顺意','喜乐安宁']
   let note,cooldown=0
+  const holdTime=600,leaders=[]
+  let charge
+  function gather(){
+    const {x,y,start}=charge
+    const t=(performance.now()-start)/holdTime
+    if(t<.12)return
+    const p=Math.min(1,t),r=32+8*p
+    c.save()
+    c.translate(x,y)
+    glow(c,0,0,r*1.6,'#ffb33977')
+    c.strokeStyle='#ffe4a2'
+    c.lineWidth=1.3
+    c.beginPath()
+    c.arc(0,0,r,-Math.PI/2,(2*p-.5)*Math.PI)
+    c.stroke()
+    for(let i=0;i<58;i++){
+      const u=(i*.618+t)%1,d=r*(2.4-2.2*u),a=i*2.4+t*.7+u
+      c.globalAlpha=Math.sin(Math.PI*u)
+      c.drawImage(starGlow,d*Math.cos(a)-4,d*Math.sin(a)-4,8,8)
+    }
+    c.restore()
+  }
+  function supernova(x,y,name){
+    const target=Math.max(.25*w,Math.min(.75*w,x))
+    const height=Math.max(.16*h,Math.min(.34*h,y))
+    leaders.push({side:x<w/2?1:-1,age:0,name})
+    launch(target,height,5)
+  }
+  function willow(x,y){
+    // Give the crown and its delayed splits priority over ambient sparks.
+    const limit=w<600?760:1600
+    if(stars.length>limit-320)stars.length=limit-320
+    for(let i=0;i<144;i++){
+      const a=i*2.4,v=s*(.44+.36*Math.random())
+      add(x,y,a,v,i%3?'#ffc363':'#fff4c6',i%9===0?.62+(i%4)*.18:1.8+Math.random(),i%9===0,true,true)
+    }
+    for(let i=0;i<72;i++)add(x,y,i*Math.PI/36,s*.39,'#fff2bd',1.3,false,false,true)
+  }
+  function floatLamps(dt){
+    c.save()
+    for(let i=leaders.length-1;i>=0;i--){
+      const lamp=leaders[i],p=(lamp.age+=dt)/6
+      if(p>=1){leaders.splice(i,1);continue}
+      const x=w*(.5-lamp.side*(.35+.032*Math.sin(8*p+i)))
+      const y=h*(.79-.69*p),size=s*.31
+      c.globalAlpha=Math.min(1,p*15,(1-p)*6)
+      glow(c,x,y,size*.6,'#ffaf3677')
+      c.drawImage(lantern,x-size/2,y-size/2,size,size)
+      if(lamp.name){
+        c.save()
+        c.globalCompositeOperation='source-over'
+        c.fillStyle='#ffebbf'
+        c.font='14px "Microsoft YaHei",sans-serif'
+        c.textAlign='center'
+        c.fillText([...lamp.name].slice(0,3).join('')+' · 岁安',x,y+size*.24+12,w*.22)
+        c.restore()
+      }
+    }
+    c.restore()
+  }
   function scatter(x,y){
     for(let i=0;i<3;i++){
       if(dust.length>=96)dust.shift()
@@ -530,8 +590,8 @@ function fireworks(sky,canvas,sound){
   window.addEventListener('resize',resize)
   document.addEventListener('visibilitychange',()=>{last=performance.now()})
   function launch(x,y,type,onBurst,automatic=false,fan=false){
-    if(rockets.length>=(fan?21:14))return
-    rockets.push({x,y,type,onBurst,automatic,fan,start:fan?w*.5:w*(.35+Math.random()*.3),age:0,time:.36+.44*(1-y/h)})
+    if(type!==5&&rockets.length>=(fan?21:14))return
+    rockets.push({x,y,type,onBurst,automatic,fan,start:fan?w*.5:w*(.35+Math.random()*.3),age:0,time:type===5?.19:.36+.44*(1-y/h)})
     if(!fan||type===4)sound(false)
   }
   function add(x,y,a,v,color,life,split=false,willow=false,fan=false){
@@ -542,6 +602,12 @@ function fireworks(sky,canvas,sound){
   }
   function burst({x,y,type,onBurst,automatic,fan}){
     if(!automatic)focus=x/w
+    if(type===5){
+      flashes.push({x,y,color:'#ffbc58',life:1,bright:true})
+      sound(true)
+      willow(x,y)
+      return
+    }
     const palette=palettes[type===0?0:type===2?4:1+Math.floor(Math.random()*4)]
     flashes.push({x,y,color:palette[0],life:1})
     if(!fan||type===4)sound(true)
@@ -606,7 +672,13 @@ function fireworks(sky,canvas,sound){
     for(let i=flashes.length-1;i>=0;i--){
       const f=flashes[i]
       illumination(c,w,h,f.x,f.y,f.color,f.life**2,clock,i===flashes.length-1?rim:null)
-      if((f.life-=dt*1.25)<=0)flashes.splice(i,1)
+      if(f.bright){
+        c.save()
+        c.globalAlpha=f.life*.64
+        ripples(c,f.x,h,s*.45,clock*2,'#ffcc74')
+        c.restore()
+      }
+      if((f.life-=dt*(f.bright?.62:1.25))<=0)flashes.splice(i,1)
     }
     for(let i=stars.length-1;i>=0;i--){
       const p=stars[i]
@@ -619,15 +691,18 @@ function fireworks(sky,canvas,sound){
       const [x,y]=streak(c,p.x,p.y,p.vx,p.vy,p.color,Math.min(p.age,p.life),p.life,s,p.willow,p.phase)
       if(p.age>=p.life){
         p.split=false
-        for(let j=0;j<7;j++)add(x,y,j*.898,s*.087,j%2?p.color:'#fff3cf',.55+Math.random()*.65)
+        for(let j=0;j<7;j++)add(x,y,j*.898,s*.087,j%2?p.color:'#fff3cf',.55+Math.random()*.65,false,false,p.willow)
       }
     }
     c.globalAlpha=1
+    floatLamps(dt)
     magic(dt)
+    if(charge)gather()
   }
   requestAnimationFrame(frame)
-  return {touch,scatter,launch,scene(n){act=n},get focus(){return focus},reset(){
+  return {holdTime,charge(point){charge=point},supernova,touch,scatter,launch,scene(n){act=n},get focus(){return focus},reset(){
     focus=.5
+    leaders.length=0
     note=null
     taps.length=dust.length=combo.length=cooldown=0
     for(const lamp of lamps){

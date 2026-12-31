@@ -5,6 +5,7 @@ archive-v1/
 share-qr.png
 
 # 临时文件与测试产物
+output/
 _tmp/
 .tmp/
 node_modules/

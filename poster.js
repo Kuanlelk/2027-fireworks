@@ -1,4 +1,4 @@
-function savePoster([year,wish,...lines],focus,wechat){
+function savePoster([year,wish,...lines],focus,wechat,{to,from,msg}){
   const page=document.createElement('canvas')
   page.width=1080
   page.height=1920
@@ -57,7 +57,14 @@ function savePoster([year,wish,...lines],focus,wechat){
   c.shadowBlur=14
   c.font='42px "Songti SC",SimSun,serif'
   c.fillStyle='#fff0d5'
-  lines.forEach((line,i)=>c.fillText([...line].join(' '),540,1070+i*88))
+  if(msg)lines=msg.match(/.{1,14}/gu)
+  const step=to||from?70:88
+  const start=1202-(lines.length-1)*step/2
+  lines.forEach((line,i)=>c.fillText(msg?line:[...line].join(' '),540,start+i*step,850))
+  c.font='36px "Songti SC",SimSun,serif'
+  c.fillStyle='#ffda99'
+  if(to)c.fillText('致 '+to,540,start-72,720)
+  if(from)c.fillText('—— '+from,540,start+lines.length*step,720)
   if(wechat){
     previewPoster(page.toDataURL('image/png'))
     return
