@@ -29,3 +29,20 @@ svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:rou
 .slash{display:none}
 [aria-pressed=true] .slash{display:block}
 @media(max-width:500px) and (min-height:501px){section{top:41%}}
+
+.finale{top:47%}
+.finale h1{font-size:min(23vw,16vh);position:relative;width:fit-content;margin:auto}
+.finale h1:after{
+  content:"岁安";position:absolute;top:22%;left:103%;writing-mode:vertical-rl;
+  font: bold min(3vw,2.1vh)/1.35 "KaiTi",serif;letter-spacing:.12em;
+  color:#ffe6bd;background:#ae3226;padding:.25em .06em .13em;
+  border:1px solid #ea8061;border-radius:.22em;box-shadow:inset 0 0 0 1px #7b1812;
+  transform:rotate(4deg)
+}
+.finale p{margin-top:.48em;font-size:min(5.6vw,3.4vh);text-shadow:0 1px 8px #08122d}
+.finale .blessing{margin-top:1.35em;font-size:min(4.1vw,2.25vh,23px);line-height:2.12}
+@media(max-height:550px){
+  .finale{top:51%}
+  .finale .blessing{font-size:min(3.6vh,16px);line-height:1.55;margin-top:.7em}
+  .finale p{font-size:4.4vh}
+}

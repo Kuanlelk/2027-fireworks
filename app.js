@@ -9,7 +9,7 @@ const scenes=[
   ['暮色落尽','旧岁收笔'],
   ['星河流转','一夜之间'],
   ['万家灯火','共此一刻'],
-  ['2027','新年快乐','愿有灯火可亲','有山海可赴']
+  ['2027','新年快乐','愿有灯火可亲','亦有山海可赴','所行皆逢春色','所念常伴朝夕']
 ]
 let audio,master,noise,muted=false
 const effectsVolume=.12
@@ -88,12 +88,14 @@ function scheduleFireworks(double=false){
     const x=opening?volley[shot]:.1+Math.random()*.8
     const type=opening?shot%4:Math.floor(Math.random()*4)
     if(opening)shot++
-    show.launch(innerWidth*x,innerHeight*(.14+Math.random()*.36),type,undefined,true)
+    show.launch(innerWidth*x,innerHeight*(.12+Math.random()*.18),type,undefined,true)
     scheduleFireworks(!opening&&!double&&Math.random()<.18)
   },delay)
 }
 function reveal(n){
   copy.getAnimations().forEach(a=>a.cancel())
+  show.scene(n)
+  copy.classList.toggle("finale",n===4)
   copy.classList.toggle('story',n>0&&n<4)
   copy.firstElementChild.textContent=scenes[n][0]
   blessing.hidden=n!==4
@@ -135,6 +137,13 @@ stage.onclick=()=>{
 }
 document.addEventListener('visibilitychange',()=>{
   syncMusic()
+  if(document.hidden)audio?.suspend()
+  else if(act&&!muted)unlock()
+  for(const animation of copy.getAnimations()){
+    if(animation.playState==="finished")continue
+    if(document.hidden)animation.pause()
+    else animation.play()
+  }
   scheduleFireworks()
 })
 stage.onpointermove=e=>{
@@ -157,6 +166,9 @@ mute.onclick=()=>{
 }
 replay.onclick=()=>{
   clearTimeout(timer)
+  audio?.close()
+  audio=master=noise=null
+  lastSlide=0
   shot=0
   show.reset()
   act=0
@@ -168,6 +180,6 @@ replay.onclick=()=>{
   copy.getAnimations().forEach(a=>a.cancel())
   reveal(0)
 }
-save.onclick=()=>savePoster(sky,sparks,scenes[4],show.focus)
+save.onclick=()=>savePoster(scenes[4],show.focus)
 for(const button of document.querySelectorAll('button'))button.title=button.ariaLabel
 

@@ -79,14 +79,165 @@ function landscape(c,w,h){
   c.globalCompositeOperation='source-over'
 }
 
+const palettes=[
+  ['#ffb454','#ffe1a1','#fff6df'],['#ff3656','#ff8669','#ffdb96'],
+  ['#ff702d','#ffc05d','#fff2c3'],['#ff829d','#ffd1da','#fff5db'],
+  ['#aadfff','#fff9e7','#ffd594']
+]
+function lanternSprite(){
+  const sprite=document.createElement('canvas')
+  sprite.width=sprite.height=192
+  const c=sprite.getContext('2d')
+  c.translate(96,96)
+  glow(c,0,8,85,'#ff68158a')
+  glow(c,0,14,44,'#ff9829cb')
+  const silk=c.createLinearGradient(0,-32,0,32)
+  ;['#da471b','#ff8324','#ffc849','#fffacd','#ff9e26'].forEach((v,i)=>silk.addColorStop(i/4,v))
+  c.fillStyle=silk
+  c.beginPath()
+  c.moveTo(-16,27)
+  c.quadraticCurveTo(-27,-26,-20,-29)
+  c.quadraticCurveTo(0,-35,20,-29)
+  c.quadraticCurveTo(27,-26,16,27)
+  c.fill()
+  c.fillStyle='#fff8ba44'
+  c.beginPath()
+  c.moveTo(-11,-30)
+  c.lineTo(9,-30)
+  c.lineTo(6,26)
+  c.lineTo(-8,26)
+  c.fill()
+  c.fillStyle='#c74318'
+  c.beginPath()
+  c.ellipse(0,27,16,4,0,0,7)
+  c.fill()
+  glow(c,0,23,15,'#ffffcd')
+  c.fillStyle='#fffde7'
+  c.fillRect(-2,17,4,11)
+  return sprite
+}
+const lantern=lanternSprite()
+function ripples(c,x,h,size,t,color){
+  c.fillStyle=color
+  for(let i=1;i<=17;i++){
+    const k=i/18,phase=i*47+t*2
+    const length=size*(.22+.15*Math.sin(phase)+k*.4)
+    c.fillRect(x-length/2+size*k*Math.sin(phase*.6),h*(.819+.17*k*k),length,h*.0012)
+  }
+}
+function festival(c,w,h,t,finalTime){
+  const s=Math.min(w,h),full=Math.min(1,finalTime/2)
+  c.save()
+  c.globalAlpha=full
+  glow(c,w*.52,h*.79,s*.39,'#ff884321')
+  c.fillStyle='#ffdc96'
+  for(let i=0;i<78;i++){
+    const x=w*((i*.618)%1)+Math.sin(t*.5+i)*6,y=h*(.79-(i*.317+t*.026)% .46)
+    c.globalAlpha=full*(.4+.39*Math.sin(t*2+i*18))
+    const r=s*(.001+i%4*.0008)
+    c.fillRect(x,y,r,r)
+    if(i%4===3)glow(c,x,y,r*4,'#ffae5266')
+  }
+  for(let i=0;i<20;i++){
+    const depth=(i*7%20)/20,phase=i*13.71
+    const age=i<8?t:finalTime
+    const fade=Math.min(1,Math.max(0,age*.65-i%8*.09))
+    if(!fade)continue
+    const u=(Math.floor(i/2)*.1+(i%2)*.047+t*.012)%1
+    const side=.045+(i*13%19)/19*(w>h?.29:.154)
+    const x=w*(i%2?side:1-side)+s*.013*Math.sin(phase+t*.48)
+    const y=h*(.72-.52*u)+s*.006*Math.sin(phase+t)
+    const size=s*(.028+.09*depth**3)
+    c.globalAlpha=fade*Math.min(1,u*10,(1-u)*9)*(.45+.55*depth)
+    c.save()
+    c.translate(x,y)
+    c.rotate(.14*Math.sin(phase+t*.87))
+    c.drawImage(lantern,-size/2,-size/2,size,size)
+    c.restore()
+    c.globalAlpha*=.24
+    ripples(c,x,h,size*.64,t+i,'#ff9a44')
+  }
+  c.restore()
+}
+
+function illumination(c,w,h,x,y,color,power,t){
+  const s=Math.min(w,h)
+  c.save()
+  c.globalAlpha=power
+  glow(c,x,y,s*.46,color+'40')
+  glow(c,x,y,s*.042,'#fff0c3')
+  c.translate(x,h*.807)
+  c.scale(1,.32)
+  glow(c,0,0,s*.34,color+'52')
+  c.restore()
+  c.globalAlpha=power*.38
+  ripples(c,x,h,s*.22,t,color)
+  c.globalAlpha=1
+}
+
+function bouquet(s,type,palette,emit){
+  // Short inner sparks fill the core while the outer shells expand.
+  if(type!==3)for(let i=0;i<34;i++){
+    emit(i*2.4,s*(.035+Math.random()*.24),palette[2],.72+Math.random()*.52,false,false)
+  }
+  const count=[114,150,96,72][type]
+  for(let i=0;i<count;i++){
+    const r=Math.random(),a=i*2*Math.PI/count
+    let speed=.54*Math.sqrt(1-r*r),angle=a,life=1.4+r*.8
+    let color=palette[i%3]
+    if(type===0){
+      speed=.35+.19*r
+      life=2.4+r*.8
+    }else if(type===2){
+      speed=i%2?.48:.29
+      color=palette[i%2]
+      if(i%4===0) speed=.6
+    }else if(type===3){
+      angle=(i%9)*Math.PI*2/9+r*.045
+      speed=.19+.4*Math.random()
+      life=.5+r*.38
+    }
+    emit(angle,speed*s,color,life,type===3&&i%3===0,type===0)
+  }
+}
+
+// Integrate linear drag and gravity analytically so the curved trails stay stable at any frame rate.
+function streak(c,x,y,vx,vy,color,age,life,s,willow,phase){
+  const drag=willow?1.02:1.46,terminal=s*(willow?.205:.116)
+  const distance=t=>-Math.expm1(-drag*t)/drag
+  const d=distance(age),px=x+vx*d,py=y+(vy-terminal)*d+terminal*age
+  const fade=Math.sqrt(1-age/life),unit=Math.max(.78,s/470)
+  const length=Math.min(age,willow?.55:.19)
+  c.strokeStyle=c.fillStyle=color
+  c.lineWidth=unit
+  c.globalAlpha=fade*.38
+  c.beginPath()
+  c.moveTo(px,py)
+  for(let j=1;j<=3;j++){
+    const t=age-length*j/3,k=distance(t)
+    c.lineTo(x+vx*k,y+(vy-terminal)*k+terminal*t)
+  }
+  c.stroke()
+  c.globalAlpha=fade*(.76+.24*Math.cos(phase+age*21))
+  c.fillRect(px-unit,py-unit,2*unit,2*unit)
+  if(willow||phase%3===0){
+    for(let j=1;j<=5;j++){
+      const t=age-length*((j*.195+phase*.13)%1),k=distance(t)
+      c.globalAlpha=fade*(.5+.48*Math.sin(j*13+phase+age*16))
+      c.fillRect(x+vx*k,y+(vy-terminal)*k+terminal*t,unit*1.55,unit*1.55)
+    }
+  }
+  return [px,py]
+}
+
 function fireworks(sky,canvas,sound){
   const c=canvas.getContext('2d')
-  let focus=.5,w,h,scale,particles=[],flashes=[],rockets=[],last=performance.now()
-  const rand=Math.random, colors=['#ffbf65','#fff1cd','#ff9445','#a9daff']
+  let w,h,s,focus=.5,last=performance.now(),clock=0,act=0,lights=0,finalTime=0
+  const stars=[],rockets=[],flashes=[]
   function resize(){
     w=canvas.clientWidth
     h=canvas.clientHeight
-    scale=Math.min(w,h,900)
+    s=Math.min(w,h,900)
     const d=Math.min(devicePixelRatio,2)
     for(const layer of [sky,canvas]){
       layer.width=w*d
@@ -97,97 +248,83 @@ function fireworks(sky,canvas,sound){
   }
   resize()
   window.addEventListener('resize',resize)
+  document.addEventListener('visibilitychange',()=>{last=performance.now()})
   function launch(x,y,type,onBurst,automatic=false){
     if(rockets.length>=14)return
-    rockets.push({x,y,type,onBurst,automatic,start:w*(.35+rand()*.3),age:0,time:.36+.44*(1-y/h)})
+    rockets.push({x,y,type,onBurst,automatic,start:w*(.35+Math.random()*.3),age:0,time:.36+.44*(1-y/h)})
     sound(false)
   }
-  function particle(x,y,a,v,color,life,split=false){
-    if(particles.length>=2200)return
-    particles.push({x,y,vx:v*Math.cos(a),vy:v*Math.sin(a),color,life,left:life,split})
+  function add(x,y,a,v,color,life,split=false,willow=false){
+    if(stars.length>= (w<600?1050:1600))return
+    stars.push({x,y,vx:v*Math.cos(a),vy:v*Math.sin(a),color,life,age:0,split,willow,phase:stars.length})
   }
   function burst({x,y,type,onBurst,automatic}){
     if(!automatic)focus=x/w
-    flashes.push({x,y,life:1})
+    const palette=palettes[type===0?0:1+Math.floor(Math.random()*4)]
+    flashes.push({x,y,color:palette[0],life:1})
     sound(true)
     onBurst?.()
-    const n=[155,128,52,76][type]
-    for(let i=0;i<n;i++){
-      let a=i*2*Math.PI/n,v=scale*(.14+rand()*.36),life=1.2+rand(),color=colors[0]
-      if(type===1){
-        v=scale*(i%2?.31:.48)
-        color=colors[i%2]
-      }else if(type===2){
-        color=colors[i%2?3:1]
-        life=.45+rand()*.4
-      }else if(type===3){
-        a=-1.25+(rand()-.5)*1.45
-        v*=1.35
-        color=colors[i%2?2:1]
-      }else life+=.65
-      particle(x,y,a,v,color,life,type===2)
-    }
-  }
-  function line(x,y,u,v,color,width){
-    c.strokeStyle=color
-    c.lineWidth=width
-    c.beginPath()
-    c.moveTo(x,y)
-    c.lineTo(u,v)
-    c.stroke()
+    bouquet(s,type,palette,(...args)=>add(x,y,...args))
   }
   function frame(now){
+    requestAnimationFrame(frame)
+    if(document.hidden)return
     const dt=Math.min(.05,(now-last)/1000)
     last=now
+    clock+=dt
     c.clearRect(0,0,w,h)
     c.globalCompositeOperation='lighter'
+    if(act>=3){
+      lights+=dt
+      if(act===4)finalTime+=dt
+      festival(c,w,h,lights,finalTime)
+    }
     for(let i=0;i<45;i++){
-      c.globalAlpha=.38+.36*Math.sin(i+now*.0016)
+      c.globalAlpha=.38+.36*Math.sin(i+clock*1.6)
       glow(c,(i*137.51)%w,(i*97.13)%(h*.72),2,'#fff3d7')
     }
     c.globalAlpha=1
-    rockets=rockets.filter(r=>{
-      const t=Math.min(1,(r.age+=dt)/r.time)
+    for(let i=rockets.length-1;i>=0;i--){
+      const r=rockets[i],t=Math.min(1,(r.age+=dt)/r.time)
       const x=r.start+(r.x-r.start)*t,y=r.y+(h-r.y)*(1-t)**1.6
       glow(c,x,y,13,'#ffb352bb')
-      particle(x,y,1.57,scale*.075,colors[0],.4)
-      line(x,y,x-(r.x-r.start)*.035,y+4+(h-y)*.05,colors[1],2)
-      if(t===1)burst(r)
-      return t<1
-    })
-    flashes=flashes.filter(f=>{
-      c.globalAlpha=f.life
-      glow(c,f.x,f.y,scale*.5,'#ffa65548')
-      glow(c,f.x,f.y,scale*.11,'#fff1c5')
-      return (f.life-=dt*2)>0
-    })
-    const drag=Math.exp(-1.12*dt)
-    for(let i=particles.length-1;i>=0;i--){
-      const p=particles[i]
-      if((p.left-=dt)<=0){
-        particles[i]=particles[particles.length-1]
-        particles.pop()
-        if(p.split)for(let j=0;j<9;j++)particle(p.x,p.y,j*.7,scale*.09,colors[j%2?1:3],.6+rand())
+      add(x,y,1.57,s*.075,'#ffbe69',.4)
+      c.strokeStyle='#fff1cd'
+      c.lineWidth=1.6
+      c.beginPath()
+      c.moveTo(x,y)
+      c.lineTo(x-(r.x-r.start)*.035,y+4+(h-y)*.05)
+      c.stroke()
+      if(t===1){
+        burst(r)
+        rockets.splice(i,1)
+      }
+    }
+    for(let i=flashes.length-1;i>=0;i--){
+      const f=flashes[i]
+      illumination(c,w,h,f.x,f.y,f.color,f.life**2,clock)
+      if((f.life-=dt*1.25)<=0)flashes.splice(i,1)
+    }
+    for(let i=stars.length-1;i>=0;i--){
+      const p=stars[i]
+      p.age+=dt
+      if(p.age>=p.life&&!p.split){
+        stars[i]=stars[stars.length-1]
+        stars.pop()
         continue
       }
-      p.vx*=drag
-      p.vy=p.vy*drag+scale*.22*dt
-      p.x+=p.vx*dt
-      p.y+=p.vy*dt
-      const fade=p.left/p.life
-      c.globalAlpha=fade*.12
-      line(p.x,p.y,p.x-p.vx*.24,p.y-p.vy*.24+scale*.006,p.color,1)
-      c.globalAlpha=fade*.32
-      line(p.x,p.y,p.x-p.vx*.15,p.y-p.vy*.15,p.color,2)
-      c.globalAlpha=Math.sqrt(fade)*(.55+rand()*.45)
-      line(p.x,p.y,p.x-p.vx*.04,p.y-p.vy*.04,p.color,1.25)
-      c.fillStyle=p.color
-      c.fillRect(p.x-.9,p.y-.9,1.8,1.8)
+      const [x,y]=streak(c,p.x,p.y,p.vx,p.vy,p.color,Math.min(p.age,p.life),p.life,s,p.willow,p.phase)
+      if(p.age>=p.life){
+        p.split=false
+        for(let j=0;j<7;j++)add(x,y,j*.898,s*.087,j%2?p.color:'#fff3cf',.55+Math.random()*.65)
+      }
     }
     c.globalAlpha=1
-    requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
-  return {launch,get focus(){return focus},reset(){focus=.5;particles=[];rockets=[];flashes=[]}}
+  return {launch,scene(n){act=n},get focus(){return focus},reset(){
+    focus=.5
+    act=clock=lights=finalTime=stars.length=rockets.length=flashes.length=0
+    c.clearRect(0,0,w,h)
+  }}
 }
-
