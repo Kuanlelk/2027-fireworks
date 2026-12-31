@@ -1,0 +1,15 @@
+# 旧版归档，不上线
+archive-v1/
+
+# 本地分享二维码，不上线
+share-qr.png
+
+# 临时文件与测试产物
+_tmp/
+.tmp/
+node_modules/
+__pycache__/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

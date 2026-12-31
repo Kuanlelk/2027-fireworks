@@ -1,0 +1,22 @@
+﻿*{box-sizing:border-box}
+body{margin:0;background:#030716;color:#ffe5b6;font-family:"Times New Roman","Songti SC",SimSun,serif;user-select:none;-webkit-user-select:none}
+main,canvas{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+main{touch-action:none;cursor:crosshair;text-align:center;-webkit-tap-highlight-color:transparent}
+section,aside{position:absolute;width:100%;pointer-events:none}
+section{top:42%;transform:translateY(-50%);filter:drop-shadow(0 0 20px #ffa84435)}
+h1{margin:0;font-size:min(24vw,20vh);font-weight:400;line-height:1.1;letter-spacing:.055em;padding-left:.055em;background:linear-gradient(165deg,#c88b45 6%,#ffedbd 32%,#fff6de 46%,#d99a50 66%,#ffebba 81%);-webkit-background-clip:text;background-clip:text;color:transparent}
+p{margin:1.2em 0 0;font-size:clamp(17px,2.5vh,26px);letter-spacing:.55em;display:flex;align-items:center;justify-content:center}
+p:before,p:after{content:"";height:1px;width:min(15vw,105px);margin:0 1em;background:linear-gradient(90deg,transparent,#eac58d)}
+p:after{transform:rotate(180deg);margin-left:.45em}
+.story h1{font-size:min(8vw,7vh);letter-spacing:.22em;padding-left:.22em}
+.story p{font-size:min(4vw,2.5vh);letter-spacing:.3em}
+aside{top:62%;font:14px "Microsoft YaHei",sans-serif;letter-spacing:.21em;animation:breathe 3s infinite alternate}
+i{display:grid;place-items:center;margin:0 auto 18px;font:22px serif;letter-spacing:0;width:42px;height:42px;border-radius:50%;border:1px solid #ffdf9988;box-shadow:0 0 24px #ffb65333,inset 0 0 16px #ffb65322;text-shadow:0 0 10px gold}
+@keyframes breathe{from{opacity:.6}to{opacity:1}}
+nav{position:fixed;right:max(3vw,12px);top:calc(env(safe-area-inset-top) + 3vh);display:flex;gap:4px}
+button{border:none;background:none;width:44px;height:44px;color:#fff0d5;opacity:.63;cursor:pointer}
+button:hover,button:focus-visible{opacity:1}
+svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.slash{display:none}
+[aria-pressed=true] .slash{display:block}
+@media(max-width:500px){aside{top:59%;font-size:12px}section{top:41%}}
