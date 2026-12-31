@@ -10,13 +10,22 @@ p:before,p:after{content:"";height:1px;width:min(15vw,105px);margin:0 1em;backgr
 p:after{transform:rotate(180deg);margin-left:.45em}
 .story h1{font-size:min(8vw,7vh);letter-spacing:.22em;padding-left:.22em}
 .story p{font-size:min(4vw,2.5vh);letter-spacing:.3em}
-aside{top:62%;font:14px "Microsoft YaHei",sans-serif;letter-spacing:.21em;animation:breathe 3s infinite alternate}
-i{display:grid;place-items:center;margin:0 auto 18px;font:22px serif;letter-spacing:0;width:42px;height:42px;border-radius:50%;border:1px solid #ffdf9988;box-shadow:0 0 24px #ffb65333,inset 0 0 16px #ffb65322;text-shadow:0 0 10px gold}
-@keyframes breathe{from{opacity:.6}to{opacity:1}}
+aside{top:64%;font:clamp(14px,3.9vw,17px) "Microsoft YaHei",sans-serif;letter-spacing:.08em;color:#fff1d6}
+aside:not(.progress) span{display:inline-block;padding:.82em 1.45em;border:1px solid #ffdfa966;border-radius:50px;background:linear-gradient(120deg,#ffe1aa21,#17192c88);backdrop-filter:blur(12px);box-shadow:inset 0 1px #fff2,0 0 28px #ffbd621a;text-shadow:0 1px 5px #030716}
+aside i{display:block;position:relative;margin:0 auto 4.6vh;width:10px;height:10px;border-radius:50%;background:#fff7db;box-shadow:0 0 10px 3px #ffc366,0 0 28px 7px #ffa74988;animation:breathe 1.4s ease-in-out infinite alternate}
+aside i:before,aside i:after{content:"";position:absolute;inset:-5px;border:1px solid #ffe3ad;border-radius:50%;animation:ripple 2.8s ease-out infinite}
+aside i:after{animation-delay:-1.4s}
+@keyframes breathe{from{opacity:.72}to{opacity:1}}
+@keyframes ripple{from{transform:scale(.65)}to{transform:scale(3.3);opacity:0}}
+.progress{top:auto;bottom:calc(8vh + env(safe-area-inset-bottom));font-size:14px;color:#ffe9c7;text-shadow:0 1px 6px #030716,0 0 12px #030716}
+.progress i{display:none}
+.blessing{margin-top:1.7em;white-space:pre-line;font-size:clamp(16px,2.1vh,22px);line-height:2;letter-spacing:.22em;padding-left:.22em;color:#fff0d8;text-shadow:0 1px 5px #030716,0 0 14px #030716}
+@media(prefers-reduced-motion:reduce){aside i,aside i:before,aside i:after{animation:none}}
+@media(max-height:500px){.blessing{margin-top:.6em;line-height:1.5;font-size:14px}section{top:48%}aside{top:70%}}
 nav{position:fixed;right:max(3vw,12px);top:calc(env(safe-area-inset-top) + 3vh);display:flex;gap:4px}
 button{border:none;background:none;width:44px;height:44px;color:#fff0d5;opacity:.63;cursor:pointer}
 button:hover,button:focus-visible{opacity:1}
 svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .slash{display:none}
 [aria-pressed=true] .slash{display:block}
-@media(max-width:500px){aside{top:59%;font-size:12px}section{top:41%}}
+@media(max-width:500px) and (min-height:501px){section{top:41%}}

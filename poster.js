@@ -1,4 +1,4 @@
-﻿function savePoster(sky,sparks,[year,wish],focus){
+﻿function savePoster(sky,sparks,[year,wish,...lines],focus){
   const page=document.createElement('canvas')
   page.width=1080
   page.height=1920
@@ -26,6 +26,11 @@
   c.fillStyle='#ffebc4'
   c.font='55px SimSun,serif'
   c.fillText([...wish].join(' '),540,995)
+  c.shadowColor='#030716'
+  c.shadowBlur=14
+  c.font='42px "Songti SC",SimSun,serif'
+  c.fillStyle='#fff0d5'
+  lines.forEach((line,i)=>c.fillText([...line].join(' '),540,1120+i*82))
   page.toBlob(blob=>{
     const link=document.createElement('a')
     link.href=URL.createObjectURL(blob)

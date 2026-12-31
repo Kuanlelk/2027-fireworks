@@ -9,7 +9,7 @@ const scenes=[
   ['暮色落尽','旧岁收笔'],
   ['星河流转','一夜之间'],
   ['万家灯火','共此一刻'],
-  ['2027','新年快乐']
+  ['2027','新年快乐','愿有灯火可亲','有山海可赴']
 ]
 let audio,master,noise,muted=false
 const effectsVolume=.12
@@ -72,12 +72,32 @@ function sound(boom){
   }
 }
 const show=fireworks(sky,sparks,sound)
-let act=0,timers=[],lastSlide=0
+const promptText=hint.querySelector('span')
+const invitation=promptText.textContent
+const blessing=copy.querySelector('.blessing')
+blessing.textContent=scenes[4].slice(2).join('\n')
+const volley=[.2,.8,.48,.1,.69,.36,.9]
+let act=0,lastSlide=0,timer,shot=0
+function scheduleFireworks(double=false){
+  clearTimeout(timer)
+  if(act!==4||document.hidden)return
+  const opening=shot<volley.length
+  const delay=opening?(shot===0?250:355):double?220:900+Math.random()*900
+  timer=setTimeout(()=>{
+    if(act!==4||document.hidden)return
+    const x=opening?volley[shot]:.1+Math.random()*.8
+    const type=opening?shot%4:Math.floor(Math.random()*4)
+    if(opening)shot++
+    show.launch(innerWidth*x,innerHeight*(.14+Math.random()*.36),type,undefined,true)
+    scheduleFireworks(!opening&&!double&&Math.random()<.18)
+  },delay)
+}
 function reveal(n){
   copy.getAnimations().forEach(a=>a.cancel())
   copy.classList.toggle('story',n>0&&n<4)
   copy.firstElementChild.textContent=scenes[n][0]
-  copy.lastElementChild.textContent=scenes[n][1]
+  blessing.hidden=n!==4
+  copy.querySelector('p').textContent=scenes[n][1]
   copy.animate([{opacity:0,transform:'translateY(calc(-50% + 14px))',filter:'blur(5px)'},
     {opacity:1,transform:'translateY(-50%)',filter:'drop-shadow(0 0 18px #ffbe6555)'}],
     {duration:1800,easing:'ease-out',fill:'forwards'})
@@ -92,16 +112,14 @@ function fire(x,y){
     return
   }
   const n=act
-  hint.hidden=true
+  hint.hidden=n===4
+  hint.classList.add('progress')
+  if(n<4)promptText.textContent='再点夜空，继续点亮 · '+n+'/4'
   const opacity=getComputedStyle(copy).opacity
   copy.getAnimations().forEach(a=>a.cancel())
   copy.animate([{opacity},{opacity:0}],{duration:320,fill:'forwards'})
   show.launch(x,y,n-1,()=>{if(act===n)reveal(n)})
-  if(n===4){
-    timers=[.2,.8,.48,.1,.69,.36,.9].map((u,i)=>setTimeout(()=>{
-      show.launch(innerWidth*u,innerHeight*(.18+Math.random()*.36),i%4,undefined,true)
-    },250+i*355))
-  }
+  if(n===4)scheduleFireworks()
 }
 stage.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0)return
@@ -115,7 +133,10 @@ stage.onclick=()=>{
     unlock()
   }
 }
-document.addEventListener('visibilitychange',syncMusic)
+document.addEventListener('visibilitychange',()=>{
+  syncMusic()
+  scheduleFireworks()
+})
 stage.onpointermove=e=>{
   if(act===4&&stage.hasPointerCapture(e.pointerId)&&e.timeStamp-lastSlide>170){
     lastSlide=e.timeStamp
@@ -135,11 +156,14 @@ mute.onclick=()=>{
   if(master)master.gain.setTargetAtTime(muted?0:effectsVolume,audio.currentTime,.015)
 }
 replay.onclick=()=>{
-  timers.forEach(clearTimeout)
+  clearTimeout(timer)
+  shot=0
   show.reset()
   act=0
   syncMusic()
   music.currentTime=0
+  hint.classList.remove('progress')
+  promptText.textContent=invitation
   hint.hidden=false
   copy.getAnimations().forEach(a=>a.cancel())
   reveal(0)
